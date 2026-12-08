@@ -1,7 +1,20 @@
+import { LocationProvider, Route, Router } from 'preact-iso'
+import { Redirect } from './components/redirect'
+import { LoginPage } from './features/auth/login-page'
+import { NotFoundPage } from './features/not-found/not-found-page'
+
 export function App() {
   return (
-    <main class="flex min-h-screen items-center justify-center">
-      <h1 class="text-3xl font-semibold">amaldar</h1>
-    </main>
+    <LocationProvider>
+      <Router>
+        <Route path="/" component={HomeRedirect} />
+        <Route path="/login" component={LoginPage} />
+        <Route default component={NotFoundPage} />
+      </Router>
+    </LocationProvider>
   )
+}
+
+function HomeRedirect() {
+  return <Redirect to="/login" />
 }
