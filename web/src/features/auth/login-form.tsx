@@ -1,4 +1,4 @@
-import { Button } from '../../components/ui/button'
+import { Button, ButtonLink } from '../../components/ui/button'
 import { Field, PasswordField } from '../../components/ui/field'
 import { TextLink } from '../../components/ui/text-link'
 import { AuthForm } from './auth-form'
@@ -39,9 +39,9 @@ export function LoginForm() {
           <Button type="submit" class="w-full">
             Войти
           </Button>
-          <Button variant="secondary" class="w-full">
+          <ButtonLink variant="secondary" href="/practice" class="w-full">
             Тренироваться без входа
-          </Button>
+          </ButtonLink>
         </div>
 
         <p class="flex items-center justify-center gap-1 text-label font-medium">
