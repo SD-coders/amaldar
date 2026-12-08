@@ -12,6 +12,7 @@ type FieldProps = {
   autoComplete?: string
   required?: boolean
   disabled?: boolean
+  minLength?: number
   inputMode?: 'text' | 'email' | 'numeric' | 'decimal' | 'tel' | 'url' | 'search'
   value?: string
   onInput?: GenericEventHandler<HTMLInputElement>
