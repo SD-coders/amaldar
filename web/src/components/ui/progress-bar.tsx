@@ -1,6 +1,6 @@
 import { cn } from '../../lib/cn'
 
-export type ProgressBarTone = 'accent' | 'neutral'
+export type ProgressBarTone = 'accent' | 'neutral' | 'danger'
 
 type ProgressBarProps = {
   value: number
@@ -14,6 +14,7 @@ type ProgressBarProps = {
 const tones: Record<ProgressBarTone, string> = {
   accent: 'bg-accent',
   neutral: 'bg-line',
+  danger: 'bg-danger',
 }
 
 export function ProgressBar({
