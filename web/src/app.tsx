@@ -1,6 +1,7 @@
 import { LocationProvider, Route, Router } from 'preact-iso'
 import { Redirect } from './components/redirect'
 import { LoginPage } from './features/auth/login-page'
+import { RegisterPage } from './features/auth/register-page'
 import { NotFoundPage } from './features/not-found/not-found-page'
 
 export function App() {
@@ -9,6 +10,7 @@ export function App() {
       <Router>
         <Route path="/" component={HomeRedirect} />
         <Route path="/login" component={LoginPage} />
+        <Route path="/register" component={RegisterPage} />
         <Route default component={NotFoundPage} />
       </Router>
     </LocationProvider>
