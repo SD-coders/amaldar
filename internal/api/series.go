@@ -6,10 +6,17 @@ import (
 	"io"
 	"log"
 	"net/http"
+	"net/url"
+	"strconv"
 
 	"github.com/gin-gonic/gin"
 
 	"amaldar/internal/store"
+)
+
+const (
+	defaultSeriesLimit = 20
+	maxSeriesLimit     = 100
 )
 
 type seriesAnswer struct {
@@ -98,5 +105,42 @@ func createSeries(db *sql.DB) gin.HandlerFunc {
 			return
 		}
 		c.JSON(http.StatusCreated, series)
+	}
+}
+
+func listSeries(db *sql.DB) gin.HandlerFunc {
+	return func(c *gin.Context) {
+		query, err := url.ParseQuery(c.Request.URL.RawQuery)
+		if err != nil {
+			c.JSON(http.StatusBadRequest, gin.H{"error": "invalid_request"})
+			return
+		}
+
+		limit := defaultSeriesLimit
+		if query.Has("limit") {
+			limit, err = strconv.Atoi(query.Get("limit"))
+			if err != nil || limit < 1 || limit > maxSeriesLimit {
+				c.JSON(http.StatusBadRequest, gin.H{"error": "invalid_request"})
+				return
+			}
+		}
+
+		var before int64
+		if query.Has("before") {
+			before, err = strconv.ParseInt(query.Get("before"), 10, 64)
+			if err != nil || before < 1 {
+				c.JSON(http.StatusBadRequest, gin.H{"error": "invalid_request"})
+				return
+			}
+		}
+
+		user := c.MustGet("user").(store.User)
+		page, err := store.ListSeries(c.Request.Context(), db, user.ID, before, limit)
+		if err != nil {
+			log.Printf("list series: %v", err)
+			c.JSON(http.StatusInternalServerError, gin.H{"error": "internal_error"})
+			return
+		}
+		c.JSON(http.StatusOK, page)
 	}
 }
