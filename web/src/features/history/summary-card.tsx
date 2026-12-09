@@ -1,11 +1,10 @@
-import { formatInt, formatPercent, periodTitle, type Period, type Totals } from './history-stats'
+import { formatInt, formatPercent, type Totals } from './history-stats'
 
 type SummaryCardProps = {
-  period: Period
   totals: Totals
 }
 
-export function SummaryCard({ period, totals }: SummaryCardProps) {
+export function SummaryCard({ totals }: SummaryCardProps) {
   const items = [
     { label: 'Серий', value: formatInt(totals.series) },
     { label: 'Примеров', value: formatInt(totals.examples) },
@@ -15,7 +14,7 @@ export function SummaryCard({ period, totals }: SummaryCardProps) {
 
   return (
     <section class="rounded-lg border border-line bg-surface px-6 pt-5 pb-6">
-      <h2 class="text-body font-medium text-ink">Итоги за {periodTitle(period)}</h2>
+      <h2 class="text-body font-medium text-ink">Итоги загруженных серий</h2>
       <dl class="mt-4 grid grid-cols-2 gap-x-4 gap-y-4">
         {items.map((item) => (
           <div key={item.label}>

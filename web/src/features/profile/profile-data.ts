@@ -1,4 +1,4 @@
-import type { Stat } from '../home/home-data'
+import type { Stat } from '../home/stat-card'
 
 // Демо-данные до появления GET /api/stats (SD-16).
 export const profileStats: Stat[] = [

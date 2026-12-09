@@ -1,7 +1,14 @@
 import { ButtonLink } from '../../components/ui/button'
-import { weakPairs } from './home-data'
+import { formatPair, formatPercent, formatSeconds } from '../stats/stats'
+import type { PairStats } from '../stats/stats'
 
-export function WeakPairsCard() {
+type WeakPairsCardProps = {
+  pairs: PairStats[]
+}
+
+export function WeakPairsCard({ pairs }: WeakPairsCardProps) {
+  const visible = pairs.slice(0, 3)
+
   return (
     <section class="flex flex-col gap-3 rounded-lg border border-line bg-surface px-6 pt-5 pb-6">
       <div class="flex items-center gap-4">
@@ -15,15 +22,26 @@ export function WeakPairsCard() {
         </a>
       </div>
 
-      <ul class="flex flex-col">
-        {weakPairs.map((pair) => (
-          <li key={pair.example} class="flex h-11 items-center gap-4">
-            <span class="font-mono text-body leading-[1.45] text-ink">{pair.example}</span>
-            <span class="flex-1" />
-            <span class="font-mono text-caption text-ink-muted">{pair.summary}</span>
-          </li>
-        ))}
-      </ul>
+      {visible.length === 0 ? (
+        <p class="py-3 text-label text-ink-muted">
+          Пока нет слабых пар. Сыграйте ещё несколько серий.
+        </p>
+      ) : (
+        <ul class="flex flex-col">
+          {visible.map((pair) => (
+            <li
+              key={`${pair.operation}-${pair.a}-${pair.b}`}
+              class="flex h-11 items-center gap-4"
+            >
+              <span class="font-mono text-body leading-[1.45] text-ink">{formatPair(pair)}</span>
+              <span class="flex-1" />
+              <span class="font-mono text-caption text-ink-muted">
+                {formatSeconds(pair.average_time_ms)} · {formatPercent(pair.accuracy)}
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
 
       <ButtonLink variant="secondary" href="/practice">
         Отработать слабые пары

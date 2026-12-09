@@ -1,5 +1,11 @@
 import { cn } from '../../lib/cn'
-import type { Stat } from './home-data'
+
+export type Stat = {
+  label: string
+  value: string
+  hint: string
+  tone?: 'default' | 'danger'
+}
 
 export function StatCard({ label, value, hint, tone = 'default' }: Stat) {
   return (

@@ -60,7 +60,7 @@ export function PairPanel({ cell, stat, normMs, slowCount }: PairPanelProps) {
       </div>
 
       <ButtonLink variant="secondary" href="/practice?ops=multiply">
-        Отработать слабые пары · {slowCount}
+        {slowCount > 0 ? `Отработать слабые пары · ${slowCount}` : 'Тренировать умножение'}
       </ButtonLink>
     </section>
   )

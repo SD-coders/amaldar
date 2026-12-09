@@ -1,6 +1,4 @@
-import type { MistakeRecord, Series } from './history-data'
-
-export type Period = 7 | 30 | 'all'
+import type { Series } from './history-data'
 
 const MS_IN_DAY = 86_400_000
 
@@ -32,7 +30,7 @@ export function formatInt(value: number): string {
 }
 
 export function formatPercent(percent: number): string {
-  return `${percent} %`
+  return `${percent} %`
 }
 
 export function accuracyPercent(correct: number, examples: number): number {
@@ -40,7 +38,7 @@ export function accuracyPercent(correct: number, examples: number): number {
 }
 
 export function formatSeconds(ms: number): string {
-  return `${(ms / 1000).toFixed(1).replace('.', ',')} с`
+  return `${(ms / 1000).toFixed(1).replace('.', ',')} с`
 }
 
 export function formatTime(iso: string): string {
@@ -57,25 +55,6 @@ function startOfDay(date: Date): Date {
 
 function dayKey(date: Date): string {
   return `${date.getFullYear()}-${date.getMonth()}-${date.getDate()}`
-}
-
-// Начало периода: полночь первого дня окна. Для «Всё» окна нет.
-export function periodStart(period: Period, now: Date): Date | null {
-  if (period === 'all') return null
-  const today = startOfDay(now)
-  return new Date(today.getFullYear(), today.getMonth(), today.getDate() - (period - 1))
-}
-
-export function filterByPeriod<T extends { startedAt: string }>(items: T[], period: Period, now: Date): T[] {
-  const start = periodStart(period, now)
-  if (!start) return items
-  return items.filter((item) => new Date(item.startedAt) >= start)
-}
-
-export function filterMistakes(items: MistakeRecord[], period: Period, now: Date): MistakeRecord[] {
-  const start = periodStart(period, now)
-  if (!start) return items
-  return items.filter((item) => new Date(item.at) >= start)
 }
 
 export type Totals = {
@@ -108,9 +87,7 @@ export function dayLabel(date: Date, now: Date): string {
 export type DayGroup = {
   key: string
   label: string
-  // Строки, которые сейчас видны на странице.
   rows: Series[]
-  // Сводка считается по всем сериям дня, а не только по видимым.
   seriesCount: number
   examplesCount: number
 }
@@ -153,17 +130,16 @@ export type ActivityDay = {
   count: number
 }
 
-// Число серий по каждому дню периода, от старых к новым.
-export function activityByDay(series: Series[], period: Period, now: Date): ActivityDay[] {
+export const ACTIVITY_DAYS = 30
+
+// Число серий по каждому дню за последние 30 дней.
+export function activityByDay(series: Series[], now: Date): ActivityDay[] {
   const today = startOfDay(now)
-  let start = periodStart(period, now)
-  if (!start) {
-    const oldest = series.reduce<Date | null>((min, item) => {
-      const date = new Date(item.startedAt)
-      return !min || date < min ? date : min
-    }, null)
-    start = oldest ? startOfDay(oldest) : today
-  }
+  const start = new Date(
+    today.getFullYear(),
+    today.getMonth(),
+    today.getDate() - (ACTIVITY_DAYS - 1),
+  )
 
   const counts = new Map<string, number>()
   for (const item of series) {
@@ -172,32 +148,13 @@ export function activityByDay(series: Series[], period: Period, now: Date): Acti
   }
 
   const days: ActivityDay[] = []
-  for (let date = start; date <= today; date = new Date(date.getFullYear(), date.getMonth(), date.getDate() + 1)) {
+  for (
+    let date = start;
+    date <= today;
+    date = new Date(date.getFullYear(), date.getMonth(), date.getDate() + 1)
+  ) {
     const key = dayKey(date)
     days.push({ key, date, count: counts.get(key) ?? 0 })
   }
   return days
-}
-
-export type FrequentMistake = {
-  example: string
-  count: number
-}
-
-export function topMistakes(items: MistakeRecord[], limit: number): { top: FrequentMistake[]; distinct: number } {
-  const counts = new Map<string, number>()
-  for (const item of items) counts.set(item.example, (counts.get(item.example) ?? 0) + 1)
-  const sorted = [...counts].map(([example, count]) => ({ example, count })).sort((a, b) => b.count - a.count)
-  return { top: sorted.slice(0, limit), distinct: sorted.length }
-}
-
-export function periodTitle(period: Period): string {
-  return period === 'all' ? 'всё время' : `${period} дней`
-}
-
-export function subtitleDate(period: Period, series: Series[], now: Date): string | null {
-  const start = periodStart(period, now)
-  if (start) return dayMonth.format(start)
-  const oldest = series[series.length - 1]
-  return oldest ? dayMonth.format(new Date(oldest.startedAt)) : null
 }
