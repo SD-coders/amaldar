@@ -47,8 +47,44 @@ function TrainingSession({ allowed }: { allowed: Operation[] }) {
   }, [])
 
   useEffect(() => {
-    if (!session.finished) answerRef.current?.focus()
-  }, [session.example.id, session.finished])
+    if (session.finished) return
+
+    // Фокус ставим в кадре после отрисовки: сразу после перехода он ещё может
+    // оставаться на ссылке, из которой открыли тренировку.
+    const frame = requestAnimationFrame(focusAnswer)
+    return () => cancelAnimationFrame(frame)
+  }, [session.example.id, session.finished, focusAnswer])
+
+  // Пока серия идёт, цифры, Backspace и Enter работают, даже если фокус не
+  // попал в поле: на части браузеров его нельзя поставить без действия
+  // пользователя, и тогда первый пример не принимает ввод.
+  const { finished, inputDigit, erase, submit } = session
+
+  useEffect(() => {
+    if (finished) return
+
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey) return
+
+      // Поле и кнопки обрабатывают клавиши сами.
+      const target = event.target instanceof Element ? event.target : null
+      if (target?.closest('input, textarea, select, button, a')) return
+
+      if (/^\d$/.test(event.key)) {
+        event.preventDefault()
+        inputDigit(event.key)
+      } else if (event.key === 'Backspace') {
+        event.preventDefault()
+        erase()
+      } else if (event.key === 'Enter') {
+        event.preventDefault()
+        submit()
+      }
+    }
+
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [finished, inputDigit, erase, submit])
 
   const handleDigit = (digit: string) => {
     session.inputDigit(digit)
