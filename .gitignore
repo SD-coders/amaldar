@@ -3,3 +3,8 @@ web/dist/
 *.db
 /amaldar
 /amaldar.exe
+
+# Локальные переменные окружения: там токен базы
+.env
+.env.*
+!.env.example

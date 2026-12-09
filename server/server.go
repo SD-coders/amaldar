@@ -13,9 +13,11 @@ import (
 	"amaldar/internal/store"
 )
 
-// NewAPI открывает базу по пути dbPath и возвращает обработчик запросов /api/*.
-func NewAPI(dbPath string, secureCookies bool) (http.Handler, error) {
-	db, err := store.Open(dbPath)
+// NewAPI подключается к базе и возвращает обработчик запросов /api/*.
+// Базу выбирают переменные окружения, как описано у store.OpenFromEnv.
+// Без них открывается файл defaultDBPath.
+func NewAPI(defaultDBPath string, secureCookies bool) (http.Handler, error) {
+	db, err := store.OpenFromEnv(defaultDBPath)
 	if err != nil {
 		return nil, err
 	}

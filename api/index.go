@@ -7,7 +7,6 @@ package handler
 import (
 	"log"
 	"net/http"
-	"os"
 	"sync"
 
 	"amaldar/server"
@@ -29,12 +28,9 @@ func Handler(w http.ResponseWriter, r *http.Request) {
 }
 
 func newRouter() {
-	dbPath := os.Getenv("AMALDAR_DB_PATH")
-	if dbPath == "" {
-		// Пробный вариант: файл живёт только до перезапуска экземпляра функции.
-		dbPath = "/tmp/amaldar.db"
-	}
-	handler, err := server.NewAPI(dbPath, true)
+	// Без Turso база лежит в /tmp и живёт только до перезапуска экземпляра
+	// функции. Для production задайте AMALDAR_DB_URL и AMALDAR_DB_TOKEN.
+	handler, err := server.NewAPI("/tmp/amaldar.db", true)
 	if err != nil {
 		log.Printf("start api: %v", err)
 		return

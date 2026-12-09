@@ -26,11 +26,7 @@ func main() {
 		log.Fatal(err)
 	}
 
-	dbPath := os.Getenv("AMALDAR_DB_PATH")
-	if dbPath == "" {
-		dbPath = "amaldar.db"
-	}
-	db, err := store.Open(dbPath)
+	db, err := store.OpenFromEnv("amaldar.db")
 	if err != nil {
 		log.Fatal(err)
 	}
