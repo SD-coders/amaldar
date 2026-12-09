@@ -2,19 +2,19 @@ import { Button } from '../../components/ui/button'
 import { Field, PasswordField } from '../../components/ui/field'
 import { TextLink } from '../../components/ui/text-link'
 import { AuthForm } from './auth-form'
+import { FormError } from './form-error'
+import { useAuthSubmit } from './use-auth-submit'
 
 export function RegisterForm() {
+  const { pending, errors, onSubmit, clearError } = useAuthSubmit('/auth/register')
+
   return (
     <AuthForm
       title="Регистрация"
       description="Нужны только почта и пароль. Ответы и статистика будут храниться в вашем профиле."
     >
-      {/* Логики регистрации пока нет: отправка формы не уходит на сервер */}
-      <form
-        class="space-y-6"
-        onSubmit={(event) => event.preventDefault()}
-        aria-label="Создание аккаунта"
-      >
+      {/* noValidate: правила проверяет сервер, браузер не показывает свои подсказки */}
+      <form class="space-y-6" onSubmit={onSubmit} noValidate aria-label="Создание аккаунта">
         <Field
           id="email"
           name="email"
@@ -22,7 +22,10 @@ export function RegisterForm() {
           label="Эл. почта"
           placeholder="name@example.com"
           autoComplete="email"
+          maxLength={254}
           required
+          error={errors.email}
+          onInput={() => clearError('email')}
         />
 
         <PasswordField
@@ -31,13 +34,17 @@ export function RegisterForm() {
           label="Пароль"
           placeholder="Придумайте пароль"
           autoComplete="new-password"
-          minLength={8}
-          hint="Не короче 8 символов"
+          maxLength={128}
+          hint="От 8 до 128 символов"
           required
+          error={errors.password}
+          onInput={() => clearError('password')}
         />
 
-        <Button type="submit" class="w-full">
-          Создать аккаунт
+        <FormError message={errors.form} />
+
+        <Button type="submit" class="w-full" disabled={pending}>
+          {pending ? 'Создаём аккаунт…' : 'Создать аккаунт'}
         </Button>
 
         <p class="flex items-center justify-center gap-1 text-label font-medium">

@@ -13,6 +13,7 @@ type FieldProps = {
   required?: boolean
   disabled?: boolean
   minLength?: number
+  maxLength?: number
   inputMode?: 'text' | 'email' | 'numeric' | 'decimal' | 'tel' | 'url' | 'search'
   value?: string
   onInput?: GenericEventHandler<HTMLInputElement>

@@ -3,7 +3,8 @@ import { api, ApiError } from '../../lib/api'
 
 export type User = {
   id: number
-  username: string
+  // У старых аккаунтов, созданных по имени пользователя, адреса нет.
+  email?: string
 }
 
 export type Session =

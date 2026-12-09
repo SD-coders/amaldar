@@ -2,19 +2,19 @@ import { Button, ButtonLink } from '../../components/ui/button'
 import { Field, PasswordField } from '../../components/ui/field'
 import { TextLink } from '../../components/ui/text-link'
 import { AuthForm } from './auth-form'
+import { FormError } from './form-error'
+import { useAuthSubmit } from './use-auth-submit'
 
 export function LoginForm() {
+  const { pending, errors, onSubmit, clearError } = useAuthSubmit('/auth/login')
+
   return (
     <AuthForm
       title="Вход"
       description="Войдите, чтобы сохранять ответы и видеть ошибки и время по каждой операции"
     >
-      {/* Логики входа пока нет: отправка формы не уходит на сервер */}
-      <form
-        class="space-y-6"
-        onSubmit={(event) => event.preventDefault()}
-        aria-label="Вход в аккаунт"
-      >
+      {/* noValidate: правила проверяет сервер, браузер не показывает свои подсказки */}
+      <form class="space-y-6" onSubmit={onSubmit} noValidate aria-label="Вход в аккаунт">
         <Field
           id="email"
           name="email"
@@ -22,7 +22,10 @@ export function LoginForm() {
           label="Эл. почта"
           placeholder="name@example.com"
           autoComplete="email"
+          maxLength={254}
           required
+          error={errors.email}
+          onInput={() => clearError('email')}
         />
 
         <PasswordField
@@ -31,13 +34,17 @@ export function LoginForm() {
           label="Пароль"
           placeholder="Введите пароль"
           autoComplete="current-password"
+          maxLength={128}
           required
-          action={<TextLink href="#">Забыли пароль?</TextLink>}
+          error={errors.password}
+          onInput={() => clearError('password')}
         />
 
+        <FormError message={errors.form} />
+
         <div class="space-y-3">
-          <Button type="submit" class="w-full">
-            Войти
+          <Button type="submit" class="w-full" disabled={pending}>
+            {pending ? 'Входим…' : 'Войти'}
           </Button>
           <ButtonLink variant="secondary" href="/practice" class="w-full">
             Тренироваться без входа

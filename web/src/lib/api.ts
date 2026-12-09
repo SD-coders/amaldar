@@ -1,8 +1,8 @@
 // Коды ошибок, которые сервер сейчас возвращает в теле {"error": "..."}.
 export type ApiErrorCode =
-  | 'invalid_username'
+  | 'invalid_email'
   | 'invalid_password'
-  | 'username_taken'
+  | 'email_taken'
   | 'invalid_credentials'
   | 'authentication_required'
   | 'internal_error'
