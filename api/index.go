@@ -10,10 +10,7 @@ import (
 	"os"
 	"sync"
 
-	"github.com/gin-gonic/gin"
-
-	"amaldar/internal/api"
-	"amaldar/internal/store"
+	"amaldar/server"
 )
 
 var (
@@ -37,22 +34,10 @@ func newRouter() {
 		// Пробный вариант: файл живёт только до перезапуска экземпляра функции.
 		dbPath = "/tmp/amaldar.db"
 	}
-	db, err := store.Open(dbPath)
+	handler, err := server.NewAPI(dbPath, true)
 	if err != nil {
-		log.Printf("open database: %v", err)
+		log.Printf("start api: %v", err)
 		return
 	}
-
-	gin.SetMode(gin.ReleaseMode)
-	r := gin.New()
-	r.Use(gin.Recovery())
-	if err := r.SetTrustedProxies(nil); err != nil {
-		log.Printf("trusted proxies: %v", err)
-		return
-	}
-	api.Register(r.Group("/api"), db, true)
-	r.NoRoute(func(c *gin.Context) {
-		c.JSON(http.StatusNotFound, gin.H{"error": "not found"})
-	})
-	router = r
+	router = handler
 }
