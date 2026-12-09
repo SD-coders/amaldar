@@ -33,6 +33,14 @@ const legend = [
 
 const headCell = 'flex h-6 items-center justify-center font-mono text-[10px] text-ink-muted sm:text-xs'
 
+// Клетки дальше от левого верхнего угла вспыхивают позже, поэтому подсветка
+// идёт по диагонали к правому нижнему углу.
+const waveStepMs = 90
+
+function waveDelay(row: number, col: number) {
+  return { '--wave-delay': `${(row + col) * waveStepMs}ms` }
+}
+
 export function TimeTableMockup() {
   return (
     <div
@@ -60,9 +68,10 @@ export function TimeTableMockup() {
             <span
               key={`${rowIndex}-${colIndex}`}
               class={cn(
-                'flex h-8 items-center justify-center rounded-sm font-mono text-[10px] text-ink sm:h-[38px] sm:text-xs',
+                'table-wave flex h-8 items-center justify-center rounded-sm font-mono text-[10px] text-ink sm:h-[38px] sm:text-xs',
                 cellClass(time),
               )}
+              style={waveDelay(rowIndex, colIndex)}
             >
               {time}
             </span>
