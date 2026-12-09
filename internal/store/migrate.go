@@ -21,6 +21,7 @@ type versionQuerier interface {
 var migrations = []func(ctx context.Context, conn *sql.Conn) error{
 	createAuthAndSeries,
 	createStatsIndexes,
+	createSeriesHistoryIndexes,
 }
 
 // migrate применяет миграции, которых ещё нет в базе. Если схема актуальна,
@@ -142,6 +143,14 @@ func createStatsIndexes(ctx context.Context, conn *sql.Conn) error {
 	_, err := conn.ExecContext(ctx, `
 		CREATE INDEX IF NOT EXISTS series_user_solved ON series (user_id, solved);
 		CREATE INDEX IF NOT EXISTS answers_user_pair_stats ON answers (user_id, operation, a, b, correct, time_ms, given);
+	`)
+	return err
+}
+
+func createSeriesHistoryIndexes(ctx context.Context, conn *sql.Conn) error {
+	_, err := conn.ExecContext(ctx, `
+		CREATE INDEX IF NOT EXISTS series_user_id ON series (user_id, id);
+		CREATE INDEX IF NOT EXISTS answers_series_user_time ON answers (series_id, user_id, time_ms);
 	`)
 	return err
 }

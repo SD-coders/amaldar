@@ -3,6 +3,7 @@ package store
 import (
 	"context"
 	"database/sql"
+	"math"
 	"time"
 )
 
@@ -42,6 +43,69 @@ type Series struct {
 	ID       int64 `json:"id"`
 	Solved   int   `json:"solved"`
 	Mistakes int   `json:"mistakes"`
+}
+
+type SeriesHistoryItem struct {
+	Series
+	StartedAt     int64   `json:"started_at"`
+	AnswerCount   int     `json:"answer_count"`
+	AverageTimeMS float64 `json:"average_time_ms"`
+}
+
+type SeriesPage struct {
+	Series     []SeriesHistoryItem `json:"series"`
+	NextBefore *int64              `json:"next_before"`
+}
+
+// ListSeries возвращает серии пользователя от новых к старым. Нулевой before
+// запрашивает первую страницу, иначе возвращаются серии с id меньше before.
+func ListSeries(ctx context.Context, db *sql.DB, userID, before int64, limit int) (SeriesPage, error) {
+	maxID := int64(math.MaxInt64)
+	if before > 0 {
+		maxID = before - 1
+	}
+
+	rows, err := db.QueryContext(ctx, `
+		SELECT s.id, s.created_at, s.solved, s.mistakes,
+		       COUNT(a.series_id), COALESCE(SUM(a.time_ms), 0)
+		FROM (
+			SELECT id, user_id, created_at, solved, mistakes
+			FROM series
+			WHERE user_id = ? AND id <= ?
+			ORDER BY id DESC
+			LIMIT ?
+		) AS s
+		LEFT JOIN answers AS a ON a.series_id = s.id AND a.user_id = s.user_id
+		GROUP BY s.id, s.created_at, s.solved, s.mistakes
+		ORDER BY s.id DESC
+	`, userID, maxID, limit+1)
+	if err != nil {
+		return SeriesPage{}, err
+	}
+	defer rows.Close()
+
+	page := SeriesPage{Series: make([]SeriesHistoryItem, 0, limit+1)}
+	for rows.Next() {
+		var item SeriesHistoryItem
+		var createdAt, totalTimeMS int64
+		if err := rows.Scan(&item.ID, &createdAt, &item.Solved, &item.Mistakes, &item.AnswerCount, &totalTimeMS); err != nil {
+			return SeriesPage{}, err
+		}
+		// Начало оценивается по времени сохранения и времени на примеры.
+		item.StartedAt = time.Unix(createdAt, 0).UnixMilli() - totalTimeMS
+		if item.AnswerCount > 0 {
+			item.AverageTimeMS = float64(totalTimeMS) / float64(item.AnswerCount)
+		}
+		page.Series = append(page.Series, item)
+	}
+	if err := rows.Err(); err != nil {
+		return SeriesPage{}, err
+	}
+	if len(page.Series) > limit {
+		page.Series = page.Series[:limit]
+		page.NextBefore = &page.Series[limit-1].ID
+	}
+	return page, nil
 }
 
 // CreateSeries сохраняет серию и её ответы в одной транзакции.
