@@ -1,18 +1,5 @@
 import type { ProgressBarTone } from '../../components/ui/progress-bar'
 
-export type Operation = {
-  symbol: string
-  label: string
-  included: boolean
-}
-
-export const operations: Operation[] = [
-  { symbol: '+', label: 'Сложение', included: true },
-  { symbol: '−', label: 'Вычитание', included: true },
-  { symbol: '×', label: 'Умножение', included: true },
-  { symbol: '÷', label: 'Деление', included: false },
-]
-
 export type Stat = {
   label: string
   value: string

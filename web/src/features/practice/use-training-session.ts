@@ -3,6 +3,7 @@ import {
   createExample,
   exampleText,
   type Example,
+  type Operation,
   type RecentAnswer,
   type SeriesAnswer,
 } from './example'
@@ -15,8 +16,8 @@ export const MAX_ANSWERS = 500
 const EXAMPLE_MS = EXAMPLE_SECONDS * 1000
 const RECENT_LIMIT = 4
 
-export function useTrainingSession() {
-  const [example, setExample] = useState<Example>(() => createExample())
+export function useTrainingSession(allowed: Operation[]) {
+  const [example, setExample] = useState<Example>(() => createExample(allowed))
   const [answer, setAnswer] = useState('')
   const [elapsed, setElapsed] = useState(0)
   const [solved, setSolved] = useState(0)
@@ -75,11 +76,11 @@ export function useTrainingSession() {
         return
       }
 
-      const next = createExample(task)
+      const next = createExample(allowed, task)
       showExample(next)
       setAnnouncement(`${message} Следующий пример: ${exampleText(next)}`)
     },
-    [answers, example, lives, showExample],
+    [allowed, answers, example, lives, showExample],
   )
 
   useEffect(() => {
@@ -128,7 +129,7 @@ export function useTrainingSession() {
 
   const restart = useCallback(() => {
     handledExample.current = null
-    showExample(createExample())
+    showExample(createExample(allowed))
     setSolved(0)
     setLives(MAX_LIVES)
     setRecent([])
@@ -136,7 +137,7 @@ export function useTrainingSession() {
     setMistakes(0)
     setFinished(false)
     setAnnouncement('')
-  }, [showExample])
+  }, [allowed, showExample])
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {

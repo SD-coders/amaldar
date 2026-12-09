@@ -31,7 +31,7 @@ const symbols: Record<Operation, string> = {
   divide: '÷',
 }
 
-const operations: Operation[] = ['add', 'subtract', 'multiply', 'divide']
+export const operations: Operation[] = ['add', 'subtract', 'multiply', 'divide']
 
 const builders: Record<Operation, () => { a: number; b: number; answer: number }> = {
   add: () => {
@@ -66,8 +66,10 @@ function build(operation: Operation): Example {
   return { id: nextId++, operation, ...builders[operation]() }
 }
 
-export function createExample(previousText?: string): Example {
-  const pick = () => build(operations[randomInt(0, operations.length - 1)])
+// Пример с операцией из allowed. Пустой список означает все операции.
+export function createExample(allowed: Operation[], previousText?: string): Example {
+  const pool = allowed.length > 0 ? allowed : operations
+  const pick = () => build(pool[randomInt(0, pool.length - 1)])
   let example = pick()
 
   for (let attempt = 0; attempt < 5 && previousText === exampleText(example); attempt++) {

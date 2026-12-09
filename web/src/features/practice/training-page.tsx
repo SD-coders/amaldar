@@ -1,7 +1,9 @@
-import { useCallback, useEffect, useRef } from 'preact/hooks'
+import { useCallback, useEffect, useMemo, useRef } from 'preact/hooks'
 import { useLocation } from 'preact-iso'
 import { usePageTitle } from '../../lib/use-page-title'
+import { operations, type Operation } from './example'
 import { Keypad } from './keypad'
+import { parseOperations } from './operations'
 import { RecentAnswers } from './recent-answers'
 import { SessionSummary } from './session-summary'
 import { TrainingExample } from './training-example'
@@ -20,8 +22,18 @@ const exampleSeconds = EXAMPLE_SECONDS.toFixed(1).replace('.', ',')
 export function TrainingPage() {
   usePageTitle('Тренировка — amaldar')
 
+  const { query } = useLocation()
+  // Без параметра ops или с неверным параметром в серии все операции.
+  const allowed = useMemo(() => parseOperations(query.ops) ?? operations, [query.ops])
+
+  // Ключ пересоздаёт тренировку, если операции в адресе сменились без
+  // перезагрузки: иначе на экране остался бы пример из прошлого набора.
+  return <TrainingSession key={allowed.join(',')} allowed={allowed} />
+}
+
+function TrainingSession({ allowed }: { allowed: Operation[] }) {
   const { route } = useLocation()
-  const session = useTrainingSession()
+  const session = useTrainingSession(allowed)
   const save = useSeriesSave(session.answers, session.finished)
   const answerRef = useRef<HTMLInputElement>(null)
 
