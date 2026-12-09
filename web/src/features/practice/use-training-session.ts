@@ -1,8 +1,16 @@
 import { useCallback, useEffect, useRef, useState } from 'preact/hooks'
-import { createExample, exampleText, type Example, type RecentAnswer } from './example'
+import {
+  createExample,
+  exampleText,
+  type Example,
+  type RecentAnswer,
+  type SeriesAnswer,
+} from './example'
 
 export const EXAMPLE_SECONDS = 10
 export const MAX_LIVES = 3
+// Больше ответов в одной серии сервер не принимает.
+export const MAX_ANSWERS = 500
 
 const EXAMPLE_MS = EXAMPLE_SECONDS * 1000
 const RECENT_LIMIT = 4
@@ -14,49 +22,76 @@ export function useTrainingSession() {
   const [solved, setSolved] = useState(0)
   const [lives, setLives] = useState(MAX_LIVES)
   const [recent, setRecent] = useState<RecentAnswer[]>([])
+  const [answers, setAnswers] = useState<SeriesAnswer[]>([])
   const [mistakes, setMistakes] = useState(0)
   const [finished, setFinished] = useState(false)
   const [announcement, setAnnouncement] = useState('')
   const handledExample = useRef<number | null>(null)
+  // Когда показан текущий пример. Из него считаются таймер и time_ms ответа.
+  const startedAt = useRef(performance.now())
 
+  const showExample = useCallback((next: Example) => {
+    startedAt.current = performance.now()
+    setAnswer('')
+    setElapsed(0)
+    setExample(next)
+  }, [])
+
+  // given равен null, если время на пример вышло.
   const finishAnswer = useCallback(
-    (correct: boolean, text: string, message: string) => {
+    (given: number | null) => {
       if (handledExample.current === example.id) return
       handledExample.current = example.id
 
+      const task = exampleText(example)
+      const correct = given === example.answer
+      const message =
+        given === null
+          ? `Время вышло. Правильный ответ: ${example.answer}`
+          : correct
+            ? 'Верно'
+            : `Ошибка. Правильный ответ: ${example.answer}`
+      const timeMs =
+        given === null
+          ? EXAMPLE_MS
+          : Math.min(Math.round(performance.now() - startedAt.current), EXAMPLE_MS)
+      const nextAnswers = [
+        ...answers,
+        { operation: example.operation, a: example.a, b: example.b, given, time_ms: timeMs },
+      ]
       const nextLives = correct ? lives : lives - 1
 
-      setRecent((items) => [...items, { id: example.id, text, correct }].slice(-RECENT_LIMIT))
+      setAnswers(nextAnswers)
+      setRecent((items) =>
+        [...items, { id: example.id, text: `${task} = ${given ?? '?'}`, correct }].slice(-RECENT_LIMIT),
+      )
       if (correct) setSolved((value) => value + 1)
       if (!correct) setMistakes((value) => value + 1)
       setLives(nextLives)
 
-      if (nextLives <= 0) {
+      if (nextLives <= 0 || nextAnswers.length >= MAX_ANSWERS) {
         setAnnouncement(`${message} Серия закончена.`)
         setFinished(true)
         return
       }
 
-      const next = createExample(exampleText(example))
-      setAnswer('')
-      setElapsed(0)
-      setExample(next)
+      const next = createExample(task)
+      showExample(next)
       setAnnouncement(`${message} Следующий пример: ${exampleText(next)}`)
     },
-    [example, lives],
+    [answers, example, lives, showExample],
   )
 
   useEffect(() => {
     if (finished) return
 
-    const startedAt = performance.now()
     const timer = window.setInterval(() => {
-      const value = performance.now() - startedAt
+      const value = performance.now() - startedAt.current
 
       if (value >= EXAMPLE_MS) {
         window.clearInterval(timer)
         setElapsed(EXAMPLE_MS)
-        finishAnswer(false, `${exampleText(example)} = ?`, `Время вышло. Правильный ответ: ${example.answer}`)
+        finishAnswer(null)
         return
       }
 
@@ -64,18 +99,12 @@ export function useTrainingSession() {
     }, 50)
 
     return () => window.clearInterval(timer)
-  }, [example, finishAnswer, finished])
+  }, [finishAnswer, finished])
 
   const submit = useCallback(() => {
     if (finished || answer === '') return
-
-    const correct = Number(answer) === example.answer
-    finishAnswer(
-      correct,
-      `${exampleText(example)} = ${answer}`,
-      correct ? 'Верно' : `Ошибка. Правильный ответ: ${example.answer}`,
-    )
-  }, [answer, example, finishAnswer, finished])
+    finishAnswer(Number(answer))
+  }, [answer, finishAnswer, finished])
 
   const inputDigit = useCallback(
     (digit: string) => {
@@ -99,16 +128,15 @@ export function useTrainingSession() {
 
   const restart = useCallback(() => {
     handledExample.current = null
-    setExample(createExample())
-    setAnswer('')
-    setElapsed(0)
+    showExample(createExample())
     setSolved(0)
     setLives(MAX_LIVES)
     setRecent([])
+    setAnswers([])
     setMistakes(0)
     setFinished(false)
     setAnnouncement('')
-  }, [])
+  }, [showExample])
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
@@ -128,6 +156,7 @@ export function useTrainingSession() {
     solved,
     lives,
     recent,
+    answers,
     mistakes,
     finished,
     announcement,

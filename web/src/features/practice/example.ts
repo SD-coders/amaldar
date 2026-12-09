@@ -8,6 +8,16 @@ export type Example = {
   answer: number
 }
 
+// Ответ в том виде, в каком его принимает POST /api/series.
+export type SeriesAnswer = {
+  operation: Operation
+  a: number
+  b: number
+  // null, если время на пример вышло.
+  given: number | null
+  time_ms: number
+}
+
 export type RecentAnswer = {
   id: number
   text: string

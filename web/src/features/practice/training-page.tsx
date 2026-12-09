@@ -6,6 +6,7 @@ import { RecentAnswers } from './recent-answers'
 import { SessionSummary } from './session-summary'
 import { TrainingExample } from './training-example'
 import { TrainingHeader } from './training-header'
+import { useSeriesSave } from './use-series-save'
 import { EXAMPLE_SECONDS, useTrainingSession } from './use-training-session'
 
 const hints = [
@@ -21,6 +22,7 @@ export function TrainingPage() {
 
   const { route } = useLocation()
   const session = useTrainingSession()
+  const save = useSeriesSave(session.answers, session.finished)
   const answerRef = useRef<HTMLInputElement>(null)
 
   const focusAnswer = useCallback(() => {
@@ -99,7 +101,13 @@ export function TrainingPage() {
       <Keypad onDigit={handleDigit} onErase={handleErase} onSubmit={handleSubmit} />
 
       {session.finished ? (
-        <SessionSummary solved={session.solved} mistakes={session.mistakes} onRestart={handleRestart} />
+        <SessionSummary
+          solved={session.solved}
+          mistakes={session.mistakes}
+          saveStatus={save.status}
+          onRetry={save.retry}
+          onRestart={handleRestart}
+        />
       ) : null}
 
       <p role="status" aria-live="polite" class="sr-only">
