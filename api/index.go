@@ -13,27 +13,37 @@ import (
 )
 
 var (
-	setup  sync.Once
+	mu     sync.Mutex
 	router http.Handler
 )
 
 // Handler обрабатывает запросы к /api/*.
 func Handler(w http.ResponseWriter, r *http.Request) {
-	setup.Do(newRouter)
-	if router == nil {
-		http.Error(w, `{"error":"internal_error"}`, http.StatusInternalServerError)
-		return
-	}
-	router.ServeHTTP(w, r)
-}
-
-func newRouter() {
-	// Без Turso база лежит в /tmp и живёт только до перезапуска экземпляра
-	// функции. Для production задайте AMALDAR_DB_URL и AMALDAR_DB_TOKEN.
-	handler, err := server.NewAPI("/tmp/amaldar.db", true)
+	h, err := apiRouter()
 	if err != nil {
 		log.Printf("start api: %v", err)
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusInternalServerError)
+		w.Write([]byte(`{"error":"internal_error"}`))
 		return
 	}
-	router = handler
+	h.ServeHTTP(w, r)
+}
+
+// apiRouter собирает API при первом запросе. Если база не ответила, следующий
+// запрос попробует снова, а не будет получать 500 до перезапуска экземпляра.
+func apiRouter() (http.Handler, error) {
+	mu.Lock()
+	defer mu.Unlock()
+	if router != nil {
+		return router, nil
+	}
+	// Без Turso база лежит в /tmp и живёт только до перезапуска экземпляра
+	// функции. Для production задайте AMALDAR_DB_URL и AMALDAR_DB_TOKEN.
+	h, err := server.NewAPI("/tmp/amaldar.db", true)
+	if err != nil {
+		return nil, err
+	}
+	router = h
+	return h, nil
 }

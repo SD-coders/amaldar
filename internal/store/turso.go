@@ -43,9 +43,9 @@ func OpenTurso(url, token string) (*sql.DB, error) {
 	// нескольких секунд простоя. Закрываем соединение раньше, чтобы первый
 	// запрос после паузы не попал в истёкший поток.
 	db.SetConnMaxIdleTime(5 * time.Second)
-	if err := initSchema(db); err != nil {
+	if err := migrate(context.Background(), db); err != nil {
 		db.Close()
-		return nil, fmt.Errorf("initialize database schema: %w", err)
+		return nil, fmt.Errorf("migrate database schema: %w", err)
 	}
 	return db, nil
 }

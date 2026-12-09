@@ -26,7 +26,15 @@ func TestTurso(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer db.Close()
-	t.Logf("подключение и схема: %v", time.Since(started))
+	t.Logf("подключение и проверка схемы: %v", time.Since(started))
+
+	version, err := schemaVersion(ctx, db)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if version != len(migrations) {
+		t.Fatalf("schema version = %d, want %d", version, len(migrations))
+	}
 
 	email := fmt.Sprintf("turso-test-%s@example.com", rand.Text()[:10])
 	token := []byte(rand.Text())
