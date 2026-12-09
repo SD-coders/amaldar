@@ -56,20 +56,25 @@ func TestSessionLifecycle(t *testing.T) {
 		return cookies[0]
 	}
 
-	const credentials = `{"username":"Student","password":"пароль12"}`
+	const credentials = `{"email":" Student@Example.com ","password":"пароль12"}`
+	const normalizedCredentials = `{"email":"student@example.com","password":"пароль12"}`
+	const oldCredentials = `{"username":"student","password":"пароль12"}`
 	request("GET", "session", "", nil, http.StatusUnauthorized, false)
 	request("POST", "register", credentials, nil, http.StatusForbidden, true)
-	request("POST", "register", `{"username":"Student","password":"пароль1"}`, nil, http.StatusBadRequest, false)
+	request("POST", "register", oldCredentials, nil, http.StatusBadRequest, false)
+	request("POST", "register", `{"email":"Student <student@example.com>","password":"пароль12"}`, nil, http.StatusBadRequest, false)
+	request("POST", "register", `{"email":"student@example.com","password":"пароль1"}`, nil, http.StatusBadRequest, false)
 	registered := getCookie(request("POST", "register", credentials, nil, http.StatusCreated, false))
 	if registered.Name != "__Host-amaldar_session" || !registered.HttpOnly || !registered.Secure ||
 		registered.SameSite != http.SameSiteStrictMode || registered.Path != "/" ||
 		registered.Domain != "" || registered.MaxAge != 24*60*60 {
 		t.Fatal("incorrect attributes on the session cookie")
 	}
-	request("POST", "register", credentials, registered, http.StatusConflict, false)
-	request("POST", "login", `{"username":"student","password":"wrong password"}`, registered, http.StatusUnauthorized, false)
-	if response := request("GET", "session", "", registered, http.StatusOK, false); !strings.Contains(response.Body.String(), `"username":"student"`) {
-		t.Fatal("expected the current username")
+	request("POST", "register", normalizedCredentials, registered, http.StatusConflict, false)
+	request("POST", "login", oldCredentials, registered, http.StatusUnauthorized, false)
+	request("POST", "login", `{"email":"student@example.com","password":"wrong password"}`, registered, http.StatusUnauthorized, false)
+	if response := request("GET", "session", "", registered, http.StatusOK, false); !strings.Contains(response.Body.String(), `"email":"student@example.com"`) {
+		t.Fatal("expected the normalized email")
 	}
 
 	// The session survives reopening the database.
@@ -81,7 +86,7 @@ func TestSessionLifecycle(t *testing.T) {
 	Register(router.Group("/api"), db, true)
 	request("GET", "session", "", registered, http.StatusOK, false)
 
-	current := getCookie(request("POST", "login", credentials, registered, http.StatusOK, false))
+	current := getCookie(request("POST", "login", normalizedCredentials, registered, http.StatusOK, false))
 	if current.Value == registered.Value {
 		t.Fatal("login must rotate the session")
 	}

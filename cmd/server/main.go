@@ -38,8 +38,6 @@ func main() {
 
 	api.Register(r.Group("/api"), db, os.Getenv("AMALDAR_INSECURE_COOKIE") != "1")
 
-	api.Register(r.Group("/api"), db, os.Getenv("AMALDAR_INSECURE_COOKIE") != "1")
-
 	files := http.FileServer(http.FS(static))
 
 	// Отдаём существующие файлы из dist, а остальные пути отдаём в index.html:
