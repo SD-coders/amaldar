@@ -109,3 +109,38 @@ func TestOpenRejectsNewerSchema(t *testing.T) {
 		t.Fatal("Open accepted a schema newer than the code")
 	}
 }
+
+func TestOpenAddsStatsIndexesToVersionOne(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "amaldar.db")
+	raw := openRaw(t, path)
+	conn, err := raw.Conn(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	err = createAuthAndSeries(t.Context(), conn)
+	conn.Close()
+	if err != nil {
+		t.Fatal(err)
+	}
+	setVersion(t, raw, 1)
+	if err := raw.Close(); err != nil {
+		t.Fatal(err)
+	}
+
+	db, err := Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	var indexes int
+	err = db.QueryRow(`
+		SELECT COUNT(*) FROM sqlite_master
+		WHERE type = 'index' AND name IN ('series_user_solved', 'answers_user_pair_stats')
+	`).Scan(&indexes)
+	if err != nil || indexes != 2 {
+		t.Fatalf("stats indexes = %d, want 2 (error: %v)", indexes, err)
+	}
+	if got := userVersion(t, db); got != len(migrations) {
+		t.Fatalf("schema version = %d, want %d", got, len(migrations))
+	}
+}

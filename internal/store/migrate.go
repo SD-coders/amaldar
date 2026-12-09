@@ -20,6 +20,7 @@ type versionQuerier interface {
 // изменения туда не попадут. Новое изменение схемы добавляйте в конец списка.
 var migrations = []func(ctx context.Context, conn *sql.Conn) error{
 	createAuthAndSeries,
+	createStatsIndexes,
 }
 
 // migrate применяет миграции, которых ещё нет в базе. Если схема актуальна,
@@ -134,5 +135,13 @@ func createAuthAndSeries(ctx context.Context, conn *sql.Conn) error {
 		return err
 	}
 	_, err := conn.ExecContext(ctx, seriesTables)
+	return err
+}
+
+func createStatsIndexes(ctx context.Context, conn *sql.Conn) error {
+	_, err := conn.ExecContext(ctx, `
+		CREATE INDEX IF NOT EXISTS series_user_solved ON series (user_id, solved);
+		CREATE INDEX IF NOT EXISTS answers_user_pair_stats ON answers (user_id, operation, a, b, correct, time_ms, given);
+	`)
 	return err
 }
