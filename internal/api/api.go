@@ -29,6 +29,6 @@ func Register(r *gin.RouterGroup, db *sql.DB, secureCookies bool) {
 	protected.GET("/auth/session", func(c *gin.Context) {
 		c.JSON(http.StatusOK, c.MustGet("user"))
 	})
-	// TODO: protected.POST("/answers", ...)
+	protected.POST("/series", createSeries(db))
 	// TODO: protected.GET("/stats", ...)
 }

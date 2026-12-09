@@ -9,7 +9,7 @@ import (
 	"errors"
 	"log"
 	"net/http"
-	"regexp"
+	"net/mail"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -22,15 +22,13 @@ import (
 
 const sessionDuration = 24 * time.Hour
 
-var validUsername = regexp.MustCompile(`^[a-z0-9_-]{3,32}$`)
-
 type authentication struct {
 	db            *sql.DB
 	secureCookies bool
 }
 
 type credentials struct {
-	Username string `json:"username"`
+	Email    string `json:"email"`
 	Password string `json:"password"`
 }
 
@@ -45,8 +43,16 @@ func readCredentials(c *gin.Context) (credentials, bool) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid_request"})
 		return input, false
 	}
-	input.Username = strings.ToLower(strings.TrimSpace(input.Username))
+	input.Email = strings.ToLower(strings.TrimSpace(input.Email))
 	return input, true
+}
+
+func validEmail(email string) bool {
+	if len(email) > 254 {
+		return false
+	}
+	addr, err := mail.ParseAddress(email)
+	return err == nil && addr.Address == email
 }
 
 func hashPassword(password string, salt []byte) []byte {
@@ -59,8 +65,8 @@ func (a authentication) registerAccount(c *gin.Context) {
 	if !ok {
 		return
 	}
-	if !validUsername.MatchString(input.Username) {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid_username"})
+	if !validEmail(input.Email) {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid_email"})
 		return
 	}
 	if count := utf8.RuneCountInString(input.Password); count < 8 || count > 128 {
@@ -72,9 +78,9 @@ func (a authentication) registerAccount(c *gin.Context) {
 	rand.Read(salt)
 	hash := hashPassword(input.Password, salt)
 	token, session := newSession()
-	user, err := store.CreateAccount(c.Request.Context(), a.db, input.Username, salt, hash, session, a.requestTokenHash(c))
-	if errors.Is(err, store.ErrUsernameTaken) {
-		c.JSON(http.StatusConflict, gin.H{"error": "username_taken"})
+	user, err := store.CreateAccount(c.Request.Context(), a.db, input.Email, salt, hash, session, a.requestTokenHash(c))
+	if errors.Is(err, store.ErrEmailTaken) {
+		c.JSON(http.StatusConflict, gin.H{"error": "email_taken"})
 		return
 	}
 	if err != nil {
@@ -90,16 +96,16 @@ func (a authentication) login(c *gin.Context) {
 	if !ok {
 		return
 	}
-	if !validUsername.MatchString(input.Username) || utf8.RuneCountInString(input.Password) > 128 {
+	if !validEmail(input.Email) || utf8.RuneCountInString(input.Password) > 128 {
 		c.JSON(http.StatusUnauthorized, gin.H{"error": "invalid_credentials"})
 		return
 	}
 
 	ctx := c.Request.Context()
-	user, salt, hash, err := store.Credentials(ctx, a.db, input.Username)
+	user, salt, hash, err := store.Credentials(ctx, a.db, input.Email)
 	missing := errors.Is(err, sql.ErrNoRows)
 	if missing {
-		// Выполняем ту же дорогую операцию и для неизвестного имени.
+		// Выполняем ту же дорогую операцию и для неизвестного адреса.
 		salt, hash = make([]byte, 16), make([]byte, 32)
 	} else if err != nil {
 		authError(c, err)
