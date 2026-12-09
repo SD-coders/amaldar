@@ -48,6 +48,13 @@ export function TrainingPage() {
     focusAnswer()
   }
 
+  // Серию с ответами крестик заканчивает, чтобы она сохранилась. Уйти на
+  // главную можно из итогов. Без ответов сохранять нечего, уходим сразу.
+  const handleClose = () => {
+    if (session.answers.length > 0) session.endSeries()
+    else route('/')
+  }
+
   const handleRestart = () => {
     session.restart()
     focusAnswer()
@@ -61,7 +68,7 @@ export function TrainingPage() {
         solved={session.solved}
         lives={session.lives}
         elapsedMs={session.elapsed}
-        onClose={() => route('/')}
+        onClose={handleClose}
       />
 
       <main class="flex min-h-0 flex-1 flex-col items-center justify-center gap-5 px-4 py-6 md:gap-8">
