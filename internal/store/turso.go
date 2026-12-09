@@ -7,7 +7,6 @@ import (
 	"errors"
 	"fmt"
 	"os"
-	"time"
 
 	"github.com/tursodatabase/libsql-client-go/libsql"
 )
@@ -39,10 +38,10 @@ func OpenTurso(url, token string) (*sql.DB, error) {
 
 	db := sql.OpenDB(foreignKeysConnector{connector})
 	db.SetMaxOpenConns(1)
-	// Соединение держит на сервере поток запросов, который истекает после
-	// нескольких секунд простоя. Закрываем соединение раньше, чтобы первый
-	// запрос после паузы не попал в истёкший поток.
-	db.SetConnMaxIdleTime(5 * time.Second)
+	// Turso закрывает поток после запроса вне транзакции, а database/sql
+	// не узнаёт об этом и может отдать мёртвое соединение следующему
+	// запросу. Не держим idle-соединения: транзакции живут на одном потоке.
+	db.SetMaxIdleConns(0)
 	if err := migrate(context.Background(), db); err != nil {
 		db.Close()
 		return nil, fmt.Errorf("migrate database schema: %w", err)
