@@ -51,3 +51,10 @@ export function clearUser() {
   version++
   session.value = { status: 'guest' }
 }
+
+// Отзывает сессию на сервере. Если запрос не прошёл, cookie осталась
+// действующей, поэтому локальное состояние не трогаем и бросаем ошибку дальше.
+export async function logout(): Promise<void> {
+  await api.post('/auth/logout')
+  clearUser()
+}
