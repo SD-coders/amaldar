@@ -1,1 +1,75 @@
 @import "tailwindcss";
+
+@theme {
+  /* Цвета из дизайн-системы amaldar */
+  --color-page: #fbfaf6;
+  --color-surface: #ffffff;
+  --color-subtle: #f1efe8;
+  --color-grid: #e1e7ee;
+  --color-line: #c6cbd8;
+  --color-focus: #2f3e8f;
+  --color-ink: #1b2352;
+  --color-ink-muted: #585f80;
+  --color-on-accent: #ffffff;
+  --color-accent: #2f3e8f;
+  --color-accent-hover: #243072;
+  --color-danger: #bc3329;
+  --color-danger-bg: #fbeae7;
+  --color-positive: #1d7249;
+  --color-positive-bg: #e4f2e9;
+
+  /* Шрифты: Golos Text для текста, JetBrains Mono для чисел */
+  --font-sans: "Golos Text", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, "SFMono-Regular", monospace;
+
+  /* Скругления: 4 для чипов, 8 для кнопок и полей, 12 для карточек */
+  --radius-sm: 0.25rem;
+  --radius-md: 0.5rem;
+  --radius-lg: 0.75rem;
+
+  /* Типографика с межстрочными интервалами из макета */
+  --text-display: 2rem;
+  --text-display--line-height: 1.25;
+  --text-title: 1.25rem;
+  --text-title--line-height: 1.4;
+  --text-body: 1rem;
+  --text-body--line-height: 1.5;
+  --text-label: 0.875rem;
+  --text-label--line-height: 1.4286;
+  --text-caption: 0.8125rem;
+  --text-caption--line-height: 1.3846;
+  --text-math-xl: 4rem;
+  --text-math-xl--line-height: 1.25;
+  --text-math-md: 1.5rem;
+  --text-math-md--line-height: 1.3333;
+  --text-math-sm: 0.9375rem;
+  --text-math-sm--line-height: 1.3333;
+
+  --animate-caret: caret 1.1s steps(1, end) infinite;
+
+  @keyframes caret {
+    50% {
+      opacity: 0;
+    }
+  }
+}
+
+@layer base {
+  body {
+    background-color: var(--color-page);
+    color: var(--color-ink);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  ::selection {
+    background-color: color-mix(in srgb, var(--color-accent) 18%, transparent);
+  }
+}
+
+/* Тетрадный лист: клетка 32 px */
+@utility grid-paper {
+  background-image:
+    linear-gradient(to right, var(--color-grid) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--color-grid) 1px, transparent 1px);
+  background-size: 32px 32px;
+}

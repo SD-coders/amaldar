@@ -1,0 +1,110 @@
+import { useCallback, useEffect, useRef } from 'preact/hooks'
+import { useLocation } from 'preact-iso'
+import { usePageTitle } from '../../lib/use-page-title'
+import { Keypad } from './keypad'
+import { RecentAnswers } from './recent-answers'
+import { SessionSummary } from './session-summary'
+import { TrainingExample } from './training-example'
+import { TrainingHeader } from './training-header'
+import { EXAMPLE_SECONDS, useTrainingSession } from './use-training-session'
+
+const hints = [
+  { keyLabel: 'Enter', action: 'ответить' },
+  { keyLabel: 'Backspace', action: 'стереть' },
+  { keyLabel: 'Esc', action: 'закончить серию' },
+]
+
+const exampleSeconds = EXAMPLE_SECONDS.toFixed(1).replace('.', ',')
+
+export function TrainingPage() {
+  usePageTitle('Тренировка — amaldar')
+
+  const { route } = useLocation()
+  const session = useTrainingSession()
+  const answerRef = useRef<HTMLInputElement>(null)
+
+  const focusAnswer = useCallback(() => {
+    answerRef.current?.focus()
+  }, [])
+
+  useEffect(() => {
+    if (!session.finished) answerRef.current?.focus()
+  }, [session.example.id, session.finished])
+
+  const handleDigit = (digit: string) => {
+    session.inputDigit(digit)
+    focusAnswer()
+  }
+
+  const handleErase = () => {
+    session.erase()
+    focusAnswer()
+  }
+
+  const handleSubmit = () => {
+    session.submit()
+    focusAnswer()
+  }
+
+  const handleRestart = () => {
+    session.restart()
+    focusAnswer()
+  }
+
+  return (
+    <div class="relative flex min-h-dvh flex-col bg-surface grid-paper">
+      <h1 class="sr-only">Тренировка устного счёта</h1>
+
+      <TrainingHeader
+        solved={session.solved}
+        lives={session.lives}
+        elapsedMs={session.elapsed}
+        onClose={() => route('/')}
+      />
+
+      <main class="flex min-h-0 flex-1 flex-col items-center justify-center gap-5 px-4 py-6 md:gap-8">
+        <p
+          id="training-rule"
+          class="text-center text-[13px] leading-[1.45] text-ink-muted md:text-label"
+        >
+          <span class="md:hidden">{exampleSeconds} с на пример</span>
+          <span class="hidden md:inline">
+            {exampleSeconds} с на пример · ошибка или конец времени снимают жизнь
+          </span>
+        </p>
+
+        <TrainingExample
+          example={session.example}
+          answer={session.answer}
+          inputRef={answerRef}
+          onInput={session.changeAnswer}
+          onSubmit={handleSubmit}
+          onEscape={session.endSeries}
+        />
+
+        <RecentAnswers items={session.recent} />
+      </main>
+
+      <footer class="hidden items-center justify-center gap-6 pb-8 md:flex">
+        {hints.map((hint) => (
+          <p key={hint.keyLabel} class="flex items-center gap-2">
+            <kbd class="rounded-sm border border-line bg-page px-2 py-0.5 font-mono text-[12px] leading-[1.45] text-ink-muted">
+              {hint.keyLabel}
+            </kbd>
+            <span class="text-[13px] leading-[1.45] text-ink-muted">{hint.action}</span>
+          </p>
+        ))}
+      </footer>
+
+      <Keypad onDigit={handleDigit} onErase={handleErase} onSubmit={handleSubmit} />
+
+      {session.finished ? (
+        <SessionSummary solved={session.solved} mistakes={session.mistakes} onRestart={handleRestart} />
+      ) : null}
+
+      <p role="status" aria-live="polite" class="sr-only">
+        {session.announcement}
+      </p>
+    </div>
+  )
+}
