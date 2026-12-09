@@ -33,14 +33,14 @@ export function Pricing() {
             <div role="columnheader" class="flex flex-col gap-1">
               <span class="font-medium text-ink">Бесплатно</span>
               <span class="flex flex-wrap items-end gap-x-2">
-                <span class="font-mono text-[24px] leading-[37px] font-medium text-ink sm:text-[34px]">0 ₽</span>
+                <span class="font-mono text-[24px] leading-[37px] font-medium text-ink sm:text-[34px]">0 ₸</span>
                 <span class="font-mono text-xs text-ink-muted">без карты</span>
               </span>
             </div>
             <div role="columnheader" class="flex flex-col gap-1">
               <span class="font-medium text-ink">Подписка</span>
               <span class="flex flex-wrap items-end gap-x-2">
-                <span class="font-mono text-[24px] leading-[37px] font-medium text-accent sm:text-[34px]">199 ₽</span>
+                <span class="font-mono text-[24px] leading-[37px] font-medium text-accent sm:text-[34px]">990 ₸</span>
                 <span class="font-mono text-xs text-ink-muted">в месяц</span>
               </span>
             </div>
@@ -68,7 +68,7 @@ export function Pricing() {
               Начать бесплатно
             </ButtonLink>
             <ButtonLink href="/register" class="px-3! text-[15px]! sm:px-6!">
-              Подписаться за 199 ₽
+              Подписаться за 990 ₸
             </ButtonLink>
           </div>
         </div>
