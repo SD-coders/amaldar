@@ -33,20 +33,41 @@ const legend = [
 
 const headCell = 'flex h-6 items-center justify-center font-mono text-[10px] text-ink-muted sm:text-xs'
 
-// Клетки дальше от левого верхнего угла вспыхивают позже, поэтому подсветка
-// идёт по диагонали к правому нижнему углу.
-const waveStepMs = 90
+export type WaveVariant = 'band' | 'ridge' | 'double' | 'ripple'
 
-function waveDelay(row: number, col: number) {
-  return { '--wave-delay': `${(row + col) * waveStepMs}ms` }
+const waveClass: Record<WaveVariant, string> = {
+  band: 'table-wave',
+  ridge: 'table-wave table-wave-ridge',
+  double: 'table-wave table-wave-double',
+  ripple: 'table-wave',
 }
 
-export function TimeTableMockup() {
+const waveStepMs: Record<WaveVariant, number> = {
+  band: 55,
+  ridge: 45,
+  double: 55,
+  ripple: 85,
+}
+
+// Клетки дальше от левого верхнего угла вспыхивают позже. У «кругов»
+// расстояние евклидово, поэтому фронт идёт дугой, а не прямой.
+function waveDelay(variant: WaveVariant, row: number, col: number) {
+  const distance = variant === 'ripple' ? Math.hypot(row, col) : row + col
+  return { '--wave-delay': `${Math.round(distance * waveStepMs[variant])}ms` }
+}
+
+type WaveTableProps = {
+  variant?: WaveVariant
+  label: string
+  class?: string
+}
+
+export function WaveTable({ variant = 'band', label, class: className }: WaveTableProps) {
   return (
     <div
       role="img"
-      aria-label="Пример таблицы 10×10: среднее время ответа на каждую пару множителей, медленные пары выделены красным"
-      class="flex w-full flex-col gap-4 rounded-lg border border-line bg-surface p-4 sm:p-6 xl:w-[576px] xl:shrink-0"
+      aria-label={label}
+      class={cn('flex w-full flex-col gap-4 rounded-lg border border-line bg-surface p-4 sm:p-6', className)}
     >
       <div class="flex items-center justify-between gap-2">
         <span class="font-medium text-ink">Таблица 10×10</span>
@@ -68,10 +89,11 @@ export function TimeTableMockup() {
             <span
               key={`${rowIndex}-${colIndex}`}
               class={cn(
-                'table-wave flex h-8 items-center justify-center rounded-sm font-mono text-[10px] text-ink sm:h-[38px] sm:text-xs',
+                waveClass[variant],
+                'flex h-8 items-center justify-center rounded-sm font-mono text-[10px] text-ink sm:h-[38px] sm:text-xs',
                 cellClass(time),
               )}
-              style={waveDelay(rowIndex, colIndex)}
+              style={waveDelay(variant, rowIndex, colIndex)}
             >
               {time}
             </span>
@@ -87,6 +109,14 @@ export function TimeTableMockup() {
           </li>
         ))}
       </ul>
+    </div>
+  )
+}
+
+export function TimeTableMockup() {
+  return (
+    <div class="w-full xl:w-[576px] xl:shrink-0">
+      <WaveTable label="Пример таблицы 10×10: среднее время ответа на каждую пару множителей, медленные пары выделены красным" />
     </div>
   )
 }
