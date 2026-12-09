@@ -8,7 +8,6 @@ import { LandingHeader } from './landing-header'
 import { Mistakes } from './mistakes'
 import { Numbers } from './numbers'
 import { Pricing } from './pricing'
-import { WaveLab } from './wave-lab'
 
 export function LandingPage() {
   usePageTitle('amaldar — тренажёр устного счёта')
@@ -20,7 +19,6 @@ export function LandingPage() {
         <Hero />
         <FactsStrip />
         <HowItWorks />
-        <WaveLab />
         <Mistakes />
         <Numbers />
         <Pricing />
