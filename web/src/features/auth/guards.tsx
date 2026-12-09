@@ -30,14 +30,14 @@ export function RequireUser({ children }: GuardProps) {
   }
 }
 
-// Страница только для гостей, например вход. Вошедшего отправляет на /.
+// Страница только для гостей, например вход. Вошедшего отправляет в приложение.
 export function RequireGuest({ children }: GuardProps) {
   const current = session.value
   switch (current.status) {
     case 'loading':
       return <Pending />
     case 'user':
-      return <Redirect to="/" />
+      return <Redirect to="/app" />
     // При ошибке проверки сессии форму всё равно показываем: вход может
     // пройти, если сервер уже ожил.
     case 'error':

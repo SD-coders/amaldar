@@ -49,7 +49,7 @@ export function useAuthSubmit(path: '/auth/login' | '/auth/register') {
         password: String(data.get('password') ?? ''),
       })
       setUser(user)
-      route('/', true)
+      route('/app', true)
     } catch (error) {
       setErrors(errorsFor(error))
       setPending(false)

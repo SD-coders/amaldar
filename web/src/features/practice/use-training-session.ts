@@ -8,20 +8,23 @@ import {
   type SeriesAnswer,
 } from './example'
 
-export const EXAMPLE_SECONDS = 10
-export const MAX_LIVES = 3
 // Больше ответов в одной серии сервер не принимает.
 export const MAX_ANSWERS = 500
 
-const EXAMPLE_MS = EXAMPLE_SECONDS * 1000
 const RECENT_LIMIT = 4
 
-export function useTrainingSession(allowed: Operation[]) {
+export type SessionRules = {
+  // Время на пример в миллисекундах. Сервер принимает не больше 10 000.
+  exampleMs: number
+  maxLives: number
+}
+
+export function useTrainingSession(allowed: Operation[], { exampleMs, maxLives }: SessionRules) {
   const [example, setExample] = useState<Example>(() => createExample(allowed))
   const [answer, setAnswer] = useState('')
   const [elapsed, setElapsed] = useState(0)
   const [solved, setSolved] = useState(0)
-  const [lives, setLives] = useState(MAX_LIVES)
+  const [lives, setLives] = useState(maxLives)
   const [recent, setRecent] = useState<RecentAnswer[]>([])
   const [answers, setAnswers] = useState<SeriesAnswer[]>([])
   const [mistakes, setMistakes] = useState(0)
@@ -54,8 +57,8 @@ export function useTrainingSession(allowed: Operation[]) {
             : `Ошибка. Правильный ответ: ${example.answer}`
       const timeMs =
         given === null
-          ? EXAMPLE_MS
-          : Math.min(Math.round(performance.now() - startedAt.current), EXAMPLE_MS)
+          ? exampleMs
+          : Math.min(Math.round(performance.now() - startedAt.current), exampleMs)
       const nextAnswers = [
         ...answers,
         { operation: example.operation, a: example.a, b: example.b, given, time_ms: timeMs },
@@ -80,7 +83,7 @@ export function useTrainingSession(allowed: Operation[]) {
       showExample(next)
       setAnnouncement(`${message} Следующий пример: ${exampleText(next)}`)
     },
-    [allowed, answers, example, lives, showExample],
+    [allowed, answers, example, exampleMs, lives, showExample],
   )
 
   useEffect(() => {
@@ -89,9 +92,9 @@ export function useTrainingSession(allowed: Operation[]) {
     const timer = window.setInterval(() => {
       const value = performance.now() - startedAt.current
 
-      if (value >= EXAMPLE_MS) {
+      if (value >= exampleMs) {
         window.clearInterval(timer)
-        setElapsed(EXAMPLE_MS)
+        setElapsed(exampleMs)
         finishAnswer(null)
         return
       }
@@ -100,7 +103,7 @@ export function useTrainingSession(allowed: Operation[]) {
     }, 50)
 
     return () => window.clearInterval(timer)
-  }, [finishAnswer, finished])
+  }, [exampleMs, finishAnswer, finished])
 
   const submit = useCallback(() => {
     if (finished || answer === '') return
@@ -131,13 +134,13 @@ export function useTrainingSession(allowed: Operation[]) {
     handledExample.current = null
     showExample(createExample(allowed))
     setSolved(0)
-    setLives(MAX_LIVES)
+    setLives(maxLives)
     setRecent([])
     setAnswers([])
     setMistakes(0)
     setFinished(false)
     setAnnouncement('')
-  }, [allowed, showExample])
+  }, [allowed, maxLives, showExample])
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {

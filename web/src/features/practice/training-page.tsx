@@ -1,6 +1,7 @@
-import { useCallback, useEffect, useMemo, useRef } from 'preact/hooks'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'preact/hooks'
 import { useLocation } from 'preact-iso'
 import { usePageTitle } from '../../lib/use-page-title'
+import { loadSettings } from '../profile/settings'
 import { operations, type Operation } from './example'
 import { Keypad } from './keypad'
 import { parseOperations } from './operations'
@@ -9,15 +10,13 @@ import { SessionSummary } from './session-summary'
 import { TrainingExample } from './training-example'
 import { TrainingHeader } from './training-header'
 import { useSeriesSave } from './use-series-save'
-import { EXAMPLE_SECONDS, useTrainingSession } from './use-training-session'
+import { useTrainingSession } from './use-training-session'
 
 const hints = [
   { keyLabel: 'Enter', action: 'ответить' },
   { keyLabel: 'Backspace', action: 'стереть' },
   { keyLabel: 'Esc', action: 'закончить серию' },
 ]
-
-const exampleSeconds = EXAMPLE_SECONDS.toFixed(1).replace('.', ',')
 
 export function TrainingPage() {
   usePageTitle('Тренировка — amaldar')
@@ -33,7 +32,13 @@ export function TrainingPage() {
 
 function TrainingSession({ allowed }: { allowed: Operation[] }) {
   const { route } = useLocation()
-  const session = useTrainingSession(allowed)
+  // Настройки из профиля читаем один раз: серия идёт по правилам, с которыми началась.
+  const [settings] = useState(loadSettings)
+  const session = useTrainingSession(allowed, {
+    exampleMs: settings.exampleSeconds * 1000,
+    maxLives: settings.lives,
+  })
+  const exampleSeconds = settings.exampleSeconds.toFixed(1).replace('.', ',')
   const save = useSeriesSave(session.answers, session.finished)
   const answerRef = useRef<HTMLInputElement>(null)
 
@@ -64,7 +69,7 @@ function TrainingSession({ allowed }: { allowed: Operation[] }) {
   // главную можно из итогов. Без ответов сохранять нечего, уходим сразу.
   const handleClose = () => {
     if (session.answers.length > 0) session.endSeries()
-    else route('/')
+    else route('/app')
   }
 
   const handleRestart = () => {
@@ -79,6 +84,8 @@ function TrainingSession({ allowed }: { allowed: Operation[] }) {
       <TrainingHeader
         solved={session.solved}
         lives={session.lives}
+        maxLives={settings.lives}
+        exampleSeconds={settings.exampleSeconds}
         elapsedMs={session.elapsed}
         onClose={handleClose}
       />
@@ -103,7 +110,7 @@ function TrainingSession({ allowed }: { allowed: Operation[] }) {
           onEscape={session.endSeries}
         />
 
-        <RecentAnswers items={session.recent} />
+        {settings.showRecent ? <RecentAnswers items={session.recent} /> : null}
       </main>
 
       <footer class="hidden items-center justify-center gap-6 pb-8 md:flex">

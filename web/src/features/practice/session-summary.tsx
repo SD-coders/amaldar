@@ -66,7 +66,7 @@ export function SessionSummary({ solved, mistakes, saveStatus, onRetry, onRestar
           >
             Новая серия
           </Button>
-          <ButtonLink variant="secondary" href="/">
+          <ButtonLink variant="secondary" href="/app">
             На главную
           </ButtonLink>
         </div>

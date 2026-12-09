@@ -1,11 +1,10 @@
-import { useState } from 'preact/hooks'
 import { useLocation } from 'preact-iso'
-import { logout, session } from '../features/auth/session'
+import { session } from '../features/auth/session'
 import { cn } from '../lib/cn'
 import { Brand } from './brand'
 
 const tabs = [
-  { label: 'Главная', href: '/' },
+  { label: 'Главная', href: '/app' },
   { label: 'Таблица 10×10', href: '/table' },
   { label: 'История', href: '/history' },
 ]
@@ -20,7 +19,7 @@ export function AppHeader() {
 
         <nav aria-label="Основная навигация" class="hidden flex-1 items-center gap-1 md:flex">
           {tabs.map((tab) => {
-            const active = tab.href === '/' ? path === '/' : path.startsWith(tab.href)
+            const active = path.startsWith(tab.href)
 
             return (
               <a
@@ -47,9 +46,7 @@ export function AppHeader() {
 }
 
 function Account() {
-  const { route } = useLocation()
-  const [pending, setPending] = useState(false)
-  const [failed, setFailed] = useState(false)
+  const { path } = useLocation()
   const current = session.value
 
   if (current.status === 'guest') {
@@ -65,45 +62,29 @@ function Account() {
 
   // У старых аккаунтов, созданных по имени пользователя, почты нет.
   const label = current.user.email ?? 'Профиль'
+  const active = path === '/profile'
 
-  async function onLogout() {
-    setPending(true)
-    setFailed(false)
-    try {
-      await logout()
-      route('/login', true)
-    } catch {
-      setFailed(true)
-      setPending(false)
-    }
-  }
-
+  // Выход живёт в профиле, как в макете.
   return (
-    <div class="ml-auto flex min-w-0 items-center gap-3">
-      <div class="flex min-w-0 items-center gap-2">
-        <span
-          aria-hidden="true"
-          class="flex size-7 shrink-0 items-center justify-center rounded-sm bg-accent text-label font-medium text-on-accent"
-        >
-          {label.charAt(0).toUpperCase()}
-        </span>
-        <span class="hidden max-w-[220px] truncate text-label text-ink sm:block" title={label}>
-          {label}
-        </span>
-      </div>
-
-      <p role="status" class="text-caption text-danger empty:hidden">
-        {failed ? 'Не удалось выйти' : ''}
-      </p>
-
-      <button
-        type="button"
-        onClick={onLogout}
-        disabled={pending}
-        class="shrink-0 rounded-md px-3 py-1.5 text-label text-ink-muted transition-colors hover:bg-subtle hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus disabled:opacity-45"
+    <a
+      href="/profile"
+      aria-current={active ? 'page' : undefined}
+      aria-label={`Профиль: ${label}`}
+      class={cn(
+        'ml-auto flex min-w-0 items-center gap-2 rounded-md py-1 pr-3 pl-1 transition-colors hover:bg-subtle',
+        'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus',
+        active && 'bg-subtle',
+      )}
+    >
+      <span
+        aria-hidden="true"
+        class="flex size-7 shrink-0 items-center justify-center rounded-sm bg-accent text-label font-medium text-on-accent"
       >
-        {pending ? 'Выходим…' : 'Выйти'}
-      </button>
-    </div>
+        {label.charAt(0).toUpperCase()}
+      </span>
+      <span class="hidden max-w-[220px] truncate text-label text-ink sm:block" title={label}>
+        {label}
+      </span>
+    </a>
   )
 }
