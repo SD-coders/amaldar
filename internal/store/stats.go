@@ -36,23 +36,28 @@ type Stats struct {
 	Multiplication []PairStats      `json:"multiplication"`
 }
 
-// userStatsQuery возвращает агрегаты одним запросом к базе, включая Turso.
-// Суммы времени и попыток сохраняют правильные веса при объединении пар.
-const userStatsQuery = `
-	WITH pairs AS (
-		SELECT operation, a, b, COUNT(*) AS attempts,
+const answerPairColumns = `operation, a, b, COUNT(*) AS attempts,
 		       SUM(CASE WHEN given IS NOT NULL AND correct = 1 THEN 1 ELSE 0 END) AS correct,
-		       SUM(time_ms) AS total_time_ms
-		FROM answers
-		WHERE user_id = ?
-		GROUP BY operation, a, b
-	),
+		       SUM(time_ms) AS total_time_ms`
+
+// Суммы времени и попыток сохраняют правильные веса при объединении пар.
+const operationTotalsCTE = `
 	operations AS (
 		SELECT operation, SUM(attempts) AS attempts, SUM(correct) AS correct,
 		       SUM(total_time_ms) AS total_time_ms
 		FROM pairs
 		GROUP BY operation
+	)`
+
+// userStatsQuery возвращает агрегаты одним запросом к базе, включая Turso.
+const userStatsQuery = `
+	WITH pairs AS (
+		SELECT ` + answerPairColumns + `
+		FROM answers
+		WHERE user_id = ?
+		GROUP BY operation, a, b
 	),
+	` + operationTotalsCTE + `,
 	weak_pairs AS (
 		SELECT *, 1.0 * correct / attempts AS accuracy, 1.0 * total_time_ms / attempts AS average_time_ms
 		FROM pairs

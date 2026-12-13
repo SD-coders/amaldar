@@ -32,4 +32,5 @@ func Register(r *gin.RouterGroup, db *sql.DB, secureCookies bool) {
 	protected.POST("/series", createSeries(db))
 	protected.GET("/series", listSeries(db))
 	protected.GET("/stats", getStats(db))
+	protected.GET("/training/profile", getTrainingProfile(db))
 }
