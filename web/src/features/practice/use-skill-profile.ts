@@ -17,7 +17,11 @@ export function useSkillProfile() {
   }
   loading.current = current.status === 'loading' ? cache : null
   useEffect(() => {
-    void cache.load(current, () => session.peek() === current)
+    const load = () => { void cache.load(current, () => session.peek() === current) }
+    load()
+    if (current.status !== 'user') return
+    window.addEventListener('online', load)
+    return () => window.removeEventListener('online', load)
   }, [current, cache])
   return cache
 }

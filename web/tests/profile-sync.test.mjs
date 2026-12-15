@@ -141,3 +141,75 @@ test('зависший запрос завершается через 10 сек�
   assert.ok(cache.ready)
   assert.equal(cache.profile.skills.get('mul:7:8').attempts, 1)
 })
+
+test('сохранённая до загрузки профиля ошибка не засчитывается дважды', async t => {
+  const once = { ...metrics, attempts: 1, correct: 0, average_time_ms: 1000 }
+  browser(t, () => Response.json({
+    user_id: 42, operations: [once],
+    skills: [{ ...once, a: 7, b: 8, last_at: now / 1000, last_wrong: true }],
+  }))
+  const cache = createCache()
+  answer(cache, 0, now)
+  await cache.saveSeries(1, async () => ({ id: 1 }))
+  await cache.load(user, active)
+  assert.equal(cache.profile.operations.get('multiply').attempts, 1)
+  const skill = cache.profile.skills.get('mul:7:8')
+  assert.equal(skill.attempts, 1)
+  assert.equal(skill.mastery, 0.375)
+})
+
+test('при пересечении запросов профиль обновляется после записи с учётом следующей серии', async t => {
+  const started = Promise.withResolvers()
+  const first = Promise.withResolvers()
+  const { requests } = browser(t, () => {
+    started.resolve()
+    return first.promise
+  })
+  const cache = createCache()
+  const loading = cache.load(user, active)
+  await started.promise
+  answer(cache, 0, now)
+  const post = Promise.withResolvers()
+  const saving = cache.saveSeries(1, () => post.promise)
+  first.resolve(Response.json(history))
+  await new Promise(resolve => setImmediate(resolve))
+  assert.equal(requests.mock.callCount(), 1)
+  requests.mock.mockImplementation(() => Response.json(history))
+  post.resolve({ id: 1 })
+  answer(cache, 1, now + 1000)
+  await Promise.all([loading, saving])
+  assert.equal(requests.mock.callCount(), 2)
+  const skill = cache.profile.skills.get('mul:7:8')
+  assert.equal(skill.attempts, 5)
+  assert.equal(skill.correct, 3)
+  assert.equal(cache.profile.operations.get('multiply').attempts, 5)
+})
+
+test('после обрыва сети загрузка повторяется и сохраняет неотправленные ответы', async t => {
+  const { requests } = browser(t, () => Promise.reject(new Error('нет сети')))
+  const cache = createCache()
+  await cache.load(user, active)
+  assert.ok(cache.ready)
+  answer(cache, 1, now + 1000)
+  await assert.rejects(cache.saveSeries(1, async () => { throw new Error('нет сети') }))
+  requests.mock.mockImplementation(() => Response.json(history))
+  await Promise.all([cache.load(user, active), cache.load(user, active)])
+  await cache.load(user, active)
+  assert.equal(requests.mock.callCount(), 2)
+  assert.equal(cache.profile.skills.get('mul:7:8').attempts, 5)
+  assert.equal(cache.profile.operations.get('multiply').attempts, 5)
+})
+
+test('подтверждение новой серии не затрагивает ответы предыдущей неотправленной серии', async t => {
+  const { requests } = browser(t, () => Promise.reject(new Error('нет сети')))
+  const cache = createCache()
+  await cache.load(user, active)
+  answer(cache, 1, now + 1000)
+  await assert.rejects(cache.saveSeries(1, async () => { throw new Error('нет сети') }))
+  answer(cache, 0, now + 2000)
+  await cache.saveSeries(1, async () => ({ id: 2 }))
+  requests.mock.mockImplementation(() => Response.json(history))
+  await cache.load(user, active)
+  assert.equal(cache.profile.skills.get('mul:7:8').attempts, 5)
+  assert.equal(cache.profile.operations.get('multiply').attempts, 5)
+})

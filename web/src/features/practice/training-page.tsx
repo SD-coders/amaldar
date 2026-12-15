@@ -50,8 +50,14 @@ export function TrainingPage() {
 type PracticeProps = { allowed: Operation[]; cache: SkillCache; onRestart: () => void }
 
 function PracticeStart({ allowed, cache, review, onRestart }: PracticeProps & { review: boolean }) {
-  const [plan] = useState(() => review ? createReview(cache.profile, allowed) : undefined)
-  if (plan?.targets.size === 0) {
+  // Пустой экран может получить ошибки после восстановления сети.
+  // Фиксируем набор только с момента начала разбора.
+  const plan = useRef<Review | undefined>(undefined)
+  if (review && !plan.current) {
+    const candidate = createReview(cache.profile, allowed)
+    if (candidate.targets.size) plan.current = candidate
+  }
+  if (review && !plan.current) {
     return (
       <main class="flex min-h-dvh flex-col items-center justify-center gap-5 bg-page text-ink">
         <h1 class="text-display">Пока нет ошибок для повтора</h1>
@@ -59,7 +65,7 @@ function PracticeStart({ allowed, cache, review, onRestart }: PracticeProps & { 
       </main>
     )
   }
-  return <TrainingSession allowed={allowed} cache={cache} review={plan} onRestart={onRestart} />
+  return <TrainingSession allowed={allowed} cache={cache} review={plan.current} onRestart={onRestart} />
 }
 
 function TrainingSession({ allowed, cache, review, onRestart }: PracticeProps & { review?: Review }) {
@@ -71,7 +77,7 @@ function TrainingSession({ allowed, cache, review, onRestart }: PracticeProps & 
     maxLives: settings.lives,
   }, cache, review)
   const exampleSeconds = settings.exampleSeconds.toFixed(1).replace('.', ',')
-  const save = useSeriesSave(session.answers, session.finished)
+  const save = useSeriesSave(session.answers, session.finished, cache)
   const answerRef = useRef<HTMLInputElement>(null)
 
   const focusAnswer = useCallback(() => {

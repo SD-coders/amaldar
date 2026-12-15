@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'preact/hooks'
 import { api, ApiError } from '../../lib/api'
 import { clearUser, session } from '../auth/session'
+import type { SkillCache } from './profile-sync'
 import type { SeriesAnswer } from './example'
 
 export type SaveStatus =
@@ -21,7 +22,7 @@ type SavedSeries = {
 }
 
 // Отправляет законченную серию на сервер, если пользователь вошёл.
-export function useSeriesSave(answers: SeriesAnswer[], finished: boolean) {
+export function useSeriesSave(answers: SeriesAnswer[], finished: boolean, cache: SkillCache) {
   const [status, setStatus] = useState<SaveStatus>('idle')
   // Номер запроса. Ответ, пришедший после «Новой серии», уже не про неё.
   const attempt = useRef(0)
@@ -32,7 +33,7 @@ export function useSeriesSave(answers: SeriesAnswer[], finished: boolean) {
     setStatus('saving')
 
     try {
-      await api.post<SavedSeries>('/series', { answers })
+      await cache.saveSeries(answers.length, () => api.post<SavedSeries>('/series', { answers }))
       if (current === attempt.current) setStatus('saved')
     } catch (error) {
       if (current !== attempt.current) return
@@ -44,7 +45,7 @@ export function useSeriesSave(answers: SeriesAnswer[], finished: boolean) {
       }
       setStatus('error')
     }
-  }, [answers])
+  }, [answers, cache])
 
   useEffect(() => {
     if (finished) return

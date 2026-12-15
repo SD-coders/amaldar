@@ -139,7 +139,8 @@ func TestGetTrainingProfile(t *testing.T) {
 	for i, skill := range large.Skills {
 		wantAt, wantOperand := old, i-100
 		if i < 100 {
-			wantAt, wantOperand = now, i+120
+			// Время одно для всей серии. В сотню входят последние 100 ответов.
+			wantAt, wantOperand = now, i+140
 		}
 		if skill.LastAt != wantAt || skill.A != wantOperand || skill.B != wantOperand {
 			t.Fatalf("skill %d: %+v, want (%d, %d) at %d", i, skill, wantOperand, wantOperand, wantAt)

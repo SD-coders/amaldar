@@ -77,7 +77,7 @@ const trainingProfileQuery = `
 	recent AS (
 		SELECT * FROM skills
 		WHERE last_at >= ?
-		ORDER BY last_at DESC, operation, a, b
+		ORDER BY last_answer DESC
 		LIMIT 100
 	),
 	selected_skills AS (

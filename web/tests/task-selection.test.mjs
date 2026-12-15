@@ -105,7 +105,7 @@ test('на 1000 задачах слабый навык встречается ч
   assert.ok(counts.get('mul:7:8') > counts.get('mul:3:4'))
 })
 
-test('короткий разбор не выходит за границы пяти навыков при цепочке ошибок', () => {
+test('короткий разбор использует запасной навык только при блокировке всего набора', () => {
   const profile = emptyProfile()
   profile.skills.set('mul:7:8', progress(0.2))
   const review = createReview(profile, operations)
@@ -115,9 +115,15 @@ test('короткий разбор не выходит за границы пя
   const random = generator(9)
   const recent = []
   for (let i = 0; i < 50; i++) {
+    const scheduled = new Map(series.pending)
+    const blocked = new Set([...recent.slice(-3), ...scheduled.keys()])
     const task = nextTask(series, profile, random, now)
     const key = skillKey(task)
-    assert.ok(keys.has(key))
+    if (!keys.has(key)) {
+      if (scheduled.has(key)) assert.ok(scheduled.get(key).due <= i)
+      else assert.ok([...keys].every(k => blocked.has(k)))
+      assert.ok(['multiply', 'divide'].includes(task.operation))
+    }
     if (i === 0) assert.equal(key, 'mul:7:8')
     assert.ok(!recent.slice(-3).includes(key))
     recent.push(key)
@@ -158,4 +164,34 @@ test('при совпадении сроков первый повтор сох�
   assert.equal(tasks[11], tasks[7])
   assert.equal(tasks[12], tasks[0])
   assert.equal(series.pending.size, 0)
+})
+
+test('после двух ошибок с тремя жизнями следующий свободный шаг облегчён', () => {
+  const profile = emptyProfile()
+  const series = createSeries(['multiply'])
+  const random = () => 0
+  for (let i = 0; i < 3; i++) {
+    const task = nextTask(series, profile, random, now)
+    recordAnswer(series, profile, task, i === 0 ? 1 : 0, 1000, now)
+  }
+  profile.skills.set('mul:8:9', progress(0.9))
+  profile.skills.set('mul:7:8', progress(0.2))
+  const task = nextTask(series, profile, random, now)
+  assert.equal(skillKey(task), 'mul:8:9')
+})
+
+test('при пяти навыках второй повтор ждёт шесть задач даже при двух ошибках подряд', () => {
+  const profile = emptyProfile()
+  for (let b = 2; b <= 6; b++) profile.skills.set('mul:2:' + b, progress(0.2))
+  const allowed = ['multiply']
+  const series = createSeries(allowed, createReview(profile, allowed))
+  const tasks = []
+  for (let i = 0; i < 13; i++) {
+    const task = nextTask(series, profile, () => 0, now)
+    assert.equal(task.operation, 'multiply')
+    tasks.push(exampleText(task))
+    recordAnswer(series, profile, task, [0, 1, 4, 5].includes(i) ? 0 : 1, 1000, now)
+  }
+  assert.deepEqual(tasks.map((t, i) => t === tasks[0] ? i : -1).filter(i => i >= 0), [0, 4, 11])
+  assert.deepEqual(tasks.map((t, i) => t === tasks[1] ? i : -1).filter(i => i >= 0), [1, 5, 12])
 })

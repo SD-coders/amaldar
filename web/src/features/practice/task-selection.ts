@@ -162,13 +162,12 @@ export function nextTask(series: Series, profile: Profile, random: () => number,
   const { recent, count, pending } = series
   const blocked = new Set(recent.slice(-3).map(item => item.key))
   const free = (s: Skill) => !blocked.has(s.key) && !pending.has(s.key)
-  const available = series.pool.filter(({ skills }) => skills.some(free))
+  let available = series.pool.filter(({ skills }) => skills.some(free))
 
   // Первый повтор привязан к четвёртому шагу после ошибки. Если на этом же
   // шаге назначен второй повтор другого навыка, он ждёт свободного места.
-  // В коротком разборе свободных навыков иногда нет до второго повтора.
   const retry = [...pending.entries()]
-    .filter(([key, item]) => !blocked.has(key) && (item.due <= count || !available.length))
+    .filter(([key, item]) => !blocked.has(key) && item.due <= count)
     .sort(([keyA, a], [keyB, b]) =>
       (series.retries.get(keyA) ?? 0) - (series.retries.get(keyB) ?? 0) || a.due - b.due,
     )[0]
@@ -177,6 +176,16 @@ export function nextTask(series: Series, profile: Profile, random: () => number,
     pending.delete(key)
     series.retries.set(key, (series.retries.get(key) ?? 0) + 1)
     return { ...item.example, id: count + 1 }
+  }
+  // В коротком разборе все пять навыков могут быть заблокированы. На один
+  // шаг берём наименее освоенный свободный навык из тех же операций.
+  if (!available.length && series.review) {
+    available = series.pool.map(({ operation }) => {
+      const skills = catalog[operation].filter(free)
+      const mastery = (s: Skill) => profile.skills.get(s.key)?.mastery ?? 0.5
+      const min = skills.reduce((value, s) => Math.min(value, mastery(s)), 1)
+      return { operation, skills: skills.filter(s => mastery(s) === min) }
+    }).filter(item => item.skills.length)
   }
   if (!available.length) throw new Error('Нет доступных навыков')
 
@@ -198,11 +207,12 @@ export function nextTask(series: Series, profile: Profile, random: () => number,
 
   const candidates = skills.filter(s => free(s) && (!primary.length || targets?.has(s.key)))
   const correct = recent.filter(item => item.score > 0).length
-  const easy = count < 3 || (recent.length === 10 && correct < 6)
+  // До десятого ответа серия с тремя жизнями может уже закончиться.
+  const easy = count < 3 || correct < 0.6 * recent.length
   const fast = correct === 10 && recent.every(item => item.score >= 0.8)
   const progress = (s: Skill) => profile.skills.get(s.key)
   const strong = easy && !series.review
-    ? candidates.filter(s => (progress(s)?.mastery ?? 0) > 0.5)
+    ? candidates.filter(s => (progress(s)?.mastery ?? 0) > 0.5 && !weak(progress(s)))
     : []
   const mistakes = candidates.filter(s => weak(progress(s)))
   // В тысячах новых сумм даже большой вес отдельной ошибки почти незаметен.
@@ -213,7 +223,7 @@ export function nextTask(series: Series, profile: Profile, random: () => number,
     // на следующих шагах, сохраняя шанс получить новый или сильный навык.
     const history = series.weakHistory
     const deficit = targetWeakShare * history.length - history.filter(Boolean).length
-    const chance = Math.max(0.1, Math.min(0.95, (fast ? 0.8 : 0.58) + 0.5 * deficit))
+    const chance = Math.max(0.1, Math.min(0.98, (fast ? 0.8 : 0.58) + 0.5 * deficit))
     const preferWeak = series.review ? count === 0 || random() < 0.8 : random() < chance
     group = preferWeak
       ? mistakes
