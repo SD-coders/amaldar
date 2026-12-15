@@ -4,6 +4,9 @@ import { cn } from '../../lib/cn'
 import { operations, type Operation } from '../practice/example'
 import { loadSavedOperations, practiceHref, saveOperations } from '../practice/operations'
 
+import { weakKeys } from '../practice/task-selection'
+import { useSkillProfile } from '../practice/use-skill-profile'
+
 const labels: Record<Operation, { symbol: string; label: string }> = {
   add: { symbol: '+', label: 'Сложение' },
   subtract: { symbol: '−', label: 'Вычитание' },
@@ -13,6 +16,9 @@ const labels: Record<Operation, { symbol: string; label: string }> = {
 
 export function NewSeriesCard() {
   const [selected, setSelected] = useState<Operation[]>(loadSavedOperations)
+
+  const { profile } = useSkillProfile()
+  const count = weakKeys(profile, selected).size
 
   const toggle = (operation: Operation) => {
     const included = selected.includes(operation)
@@ -83,9 +89,11 @@ export function NewSeriesCard() {
 
       <div class="flex w-full flex-col gap-3 lg:w-64 lg:shrink-0">
         <ButtonLink href={practiceHref(selected)}>Начать серию</ButtonLink>
-        <ButtonLink variant="secondary" href="/practice">
-          Отработать ошибки · 6
-        </ButtonLink>
+        {count > 0 && (
+          <ButtonLink variant="secondary" href={`/practice?mode=review&ops=${selected.join(',')}`}>
+            Отработать ошибки · {count}
+          </ButtonLink>
+        )}
       </div>
     </section>
   )

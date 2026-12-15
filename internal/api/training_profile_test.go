@@ -98,8 +98,8 @@ func TestGetTrainingProfile(t *testing.T) {
 		{Operation: "subtract", TrainingMetrics: store.TrainingMetrics{Attempts: 1, AverageTimeMS: 10000}},
 	}
 	wantSkills := []store.TrainingSkill{
-		{Operation: "multiply", A: 7, B: 8, LastAt: now, TrainingMetrics: store.TrainingMetrics{Attempts: 2, Correct: 1, AverageTimeMS: 5500}},
-		{Operation: "subtract", A: 3, B: 2, LastAt: old, TrainingMetrics: store.TrainingMetrics{Attempts: 1, AverageTimeMS: 10000}},
+		{Operation: "multiply", A: 7, B: 8, LastAt: now, LastWrong: true, TrainingMetrics: store.TrainingMetrics{Attempts: 2, Correct: 1, AverageTimeMS: 5500}},
+		{Operation: "subtract", A: 3, B: 2, LastAt: old, LastWrong: true, TrainingMetrics: store.TrainingMetrics{Attempts: 1, AverageTimeMS: 10000}},
 	}
 	if !slices.Equal(profile.Operations, wantOperations) || !slices.Equal(profile.Skills, wantSkills) {
 		t.Fatalf("unexpected profile: %+v", profile)

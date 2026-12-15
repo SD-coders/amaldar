@@ -1,0 +1,152 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { buildExample, operations, skillKey, exampleText } from '../src/features/practice/example.ts'
+import {
+  catalog, createSeries, emptyProfile, nextTask, recordAnswer, reviewKeys,
+  scoreAnswer, skillWeight, updateProfile, weakKeys,
+} from '../src/features/practice/task-selection.ts'
+import { mergeServer, readProfile, saveProfile } from '../src/features/practice/skill-profile.ts'
+
+const now = 1700000000000
+
+function generator(seed) {
+  return () => {
+    seed = (Math.imul(1664525, seed) + 1013904223) >>> 0
+    return seed / 2 ** 32
+  }
+}
+
+function progress(mastery) {
+  return { mastery, attempts: 10, correct: Math.round(mastery * 10), lastScore: 1,
+    lastSeenAt: now, lastWrongAt: null, avgTimeMs: 1200 }
+}
+
+test('формы навыков, баллы, освоенность и веса', () => {
+  for (const op of operations) {
+    const skill = catalog[op][1]
+    for (const r of [0, 0.9]) {
+      const example = buildExample(1, op, skill, () => r)
+      assert.equal(skillKey(example), skill.key)
+      if (op === 'divide') assert.equal(example.b * example.answer, example.a)
+    }
+  }
+  assert.equal(skillKey({operation:'divide',a:56,b:7}), 'mul:7:8')
+  assert.equal(skillKey({operation:'add',a:45,b:27}), 'add:27:45')
+  assert.equal(skillKey({operation:'subtract',a:72,b:38}), 'sub:72:38')
+  assert.deepEqual([2000,2001,3500,3501].map(t => scoreAnswer(true,t,5000)), [1,0.8,0.8,0.5])
+  assert.equal(scoreAnswer(false,1,10000), 0)
+  const profile = emptyProfile()
+  const task = nextTask(createSeries([]), profile, generator(1), now)
+  updateProfile(profile, task, 0, 10000, now)
+  const skill = profile.skills.get(skillKey(task))
+  assert.equal(skill.mastery, 0.375)
+  assert.equal(skillWeight(skill, 0.5, now), 0.05 + 2 * (1 - 0.46875) ** 2 + 0.25 + 1.5)
+  updateProfile(profile, task, 1, 2000, now)
+  assert.equal(profile.skills.get(skillKey(task)).mastery, 0.53125)
+})
+
+test('ошибка возвращается через три и шесть других задач', () => {
+  const series = createSeries(['multiply','divide'])
+  const profile = emptyProfile()
+  const random = generator(12)
+  let first
+  for (let i = 0; i < 20; i++) {
+    const task = nextTask(series, profile, random, now)
+    first ??= task
+    const repeat = [0,4,11].includes(i)
+    if (repeat) assert.equal(exampleText(task), exampleText(first))
+    else if (i < 11) assert.notEqual(skillKey(task), skillKey(first))
+    recordAnswer(series, profile, task, repeat ? 0 : 1, 1000, now)
+  }
+  assert.equal(series.retries.get(skillKey(first)), 2)
+  assert.equal(series.pending.size, 0)
+})
+
+test('разбор ограничен выбранными операциями и слабыми навыками', () => {
+  const profile = emptyProfile()
+  assert.equal(reviewKeys(profile, operations).size, 0)
+  for (const {key} of catalog.multiply.slice(0,8)) profile.skills.set(key, progress(0.3))
+  assert.equal(weakKeys(profile, ['add']).size, 0)
+  const keys = reviewKeys(profile, operations)
+  assert.equal(keys.size, 8)
+  const series = createSeries(['divide'], keys)
+  const random = generator(82)
+  for (let i = 0; i < 100; i++) {
+    const task = nextTask(series, profile, random, now)
+    assert.ok(keys.has(skillKey(task)))
+    assert.equal(task.operation, 'divide')
+    recordAnswer(series, profile, task, 1, 500, now)
+  }
+})
+
+test('хранилище и объединение с историей', () => {
+  let value = '{'
+  globalThis.localStorage = { getItem: () => value, setItem: (_, data) => { value = data } }
+  assert.equal(readProfile('test').skills.size, 0)
+  const profile = emptyProfile()
+  for (const {key} of catalog.add.slice(0,350)) profile.skills.set(key, progress(0.9))
+  saveProfile('test', profile)
+  assert.equal(readProfile('test').skills.size, 300)
+  value = JSON.stringify({...JSON.parse(value),version:2})
+  assert.equal(readProfile('test').skills.size, 0)
+  delete globalThis.localStorage
+  saveProfile('test', profile)
+  assert.equal(readProfile('test').skills.size, 0)
+  mergeServer(profile, { operations:[], skills:[{operation:'add',a:12,b:12,attempts:5,
+    correct:4,average_time_ms:1000,last_at:now/1000+1,last_wrong:true}] }, 10000)
+  assert.equal(profile.skills.get('add:12:12').attempts, 10)
+  assert.equal(weakKeys(profile, ['add']).size, 1)
+})
+
+test('на 1000 задачах слабый навык встречается чаще сильного', () => {
+  const profile = emptyProfile()
+  const series = createSeries(['multiply'])
+  const random = generator(932)
+  profile.skills.set('mul:7:8', progress(0.2))
+  profile.skills.set('mul:3:4', progress(0.9))
+  const counts = new Map()
+  for (let i = 0; i < 1000; i++) {
+    const task = nextTask(series, profile, random, now)
+    const key = skillKey(task)
+    counts.set(key, (counts.get(key) ?? 0) + 1)
+    recordAnswer(series, profile, task, key === 'mul:7:8' ? 0 : 1, 2000, now)
+  }
+  assert.ok(counts.get('mul:7:8') > counts.get('mul:3:4'))
+})
+
+test('короткий разбор не выходит за границы пяти навыков при цепочке ошибок', () => {
+  const profile = emptyProfile()
+  profile.skills.set('mul:7:8', progress(0.2))
+  const keys = reviewKeys(profile, operations)
+  assert.equal(keys.size, 5)
+  const series = createSeries(operations, keys)
+  const random = generator(9)
+  const recent = []
+  for (let i = 0; i < 50; i++) {
+    const task = nextTask(series, profile, random, now)
+    const key = skillKey(task)
+    assert.ok(keys.has(key))
+    if (i === 0) assert.equal(key, 'mul:7:8')
+    assert.ok(!recent.slice(-3).includes(key))
+    recent.push(key)
+    recordAnswer(series, profile, task, 0, 10000, now)
+  }
+  for (const count of series.retries.values()) assert.ok(count <= 2)
+})
+
+test('разогрев выбирает знакомые навыки, а разбор учитывает последнюю ошибку', () => {
+  const profile = emptyProfile()
+  const series = createSeries(['subtract'])
+  const random = generator(10)
+  const known = catalog.subtract.slice(0, 3)
+  for (const skill of known) profile.skills.set(skill.key, progress(0.8))
+  for (let i = 0; i < 3; i++) {
+    const task = nextTask(series, profile, random, now)
+    assert.ok(known.some(skill => skill.key === skillKey(task)))
+    recordAnswer(series, profile, task, 1, 1200, now)
+  }
+  assert.equal(weakKeys(profile, operations).size, 0)
+  const [skill] = known
+  updateProfile(profile, buildExample(1, 'subtract', skill, random), 0, 5000, now)
+  assert.deepEqual([...weakKeys(profile, operations)], [skill.key])
+})

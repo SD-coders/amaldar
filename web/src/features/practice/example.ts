@@ -33,50 +33,20 @@ const symbols: Record<Operation, string> = {
 
 export const operations: Operation[] = ['add', 'subtract', 'multiply', 'divide']
 
-const builders: Record<Operation, () => { a: number; b: number; answer: number }> = {
-  add: () => {
-    const a = randomInt(12, 88)
-    const b = randomInt(12, 88)
-    return { a, b, answer: a + b }
-  },
-  subtract: () => {
-    const a = randomInt(41, 99)
-    const b = randomInt(11, 39)
-    return { a, b, answer: a - b }
-  },
-  multiply: () => {
-    const a = randomInt(2, 9)
-    const b = randomInt(2, 9)
-    return { a, b, answer: a * b }
-  },
-  divide: () => {
-    const b = randomInt(2, 9)
-    const answer = randomInt(2, 9)
-    return { a: b * answer, b, answer }
-  },
+export type Skill = { key: string; a: number; b: number }
+
+export function skillKey({ operation, a, b }: Pick<Example, 'operation' | 'a' | 'b'>) {
+  if (operation === 'subtract') return `sub:${a}:${b}`
+  const x = operation === 'divide' ? a / b : a
+  return `${operation === 'add' ? 'add' : 'mul'}:${Math.min(x, b)}:${Math.max(x, b)}`
 }
 
-let nextId = 1
-
-function randomInt(min: number, max: number) {
-  return Math.floor(Math.random() * (max - min + 1)) + min
-}
-
-function build(operation: Operation): Example {
-  return { id: nextId++, operation, ...builders[operation]() }
-}
-
-// Пример с операцией из allowed. Пустой список означает все операции.
-export function createExample(allowed: Operation[], previousText?: string): Example {
-  const pool = allowed.length > 0 ? allowed : operations
-  const pick = () => build(pool[randomInt(0, pool.length - 1)])
-  let example = pick()
-
-  for (let attempt = 0; attempt < 5 && previousText === exampleText(example); attempt++) {
-    example = pick()
-  }
-
-  return example
+export function buildExample(id: number, operation: Operation, skill: Skill, random: () => number): Example {
+  let { a, b } = skill
+  if (operation === 'subtract') return { id, operation, a, b, answer: a - b }
+  if (random() < 0.5) [a, b] = [b, a]
+  if (operation === 'divide') return { id, operation, a: a * b, b, answer: a }
+  return { id, operation, a, b, answer: operation === 'add' ? a + b : a * b }
 }
 
 export function exampleText(example: Example) {

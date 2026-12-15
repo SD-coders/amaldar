@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from 'preact/hooks'
 import {
-  createExample,
   exampleText,
   type Example,
   type Operation,
   type RecentAnswer,
   type SeriesAnswer,
 } from './example'
+import { createSeries, nextTask, recordAnswer, scoreAnswer } from './task-selection'
+import type { SkillCache } from './use-skill-profile'
 
 // Больше ответов в одной серии сервер не принимает.
 export const MAX_ANSWERS = 500
@@ -19,8 +20,17 @@ export type SessionRules = {
   maxLives: number
 }
 
-export function useTrainingSession(allowed: Operation[], { exampleMs, maxLives }: SessionRules) {
-  const [example, setExample] = useState<Example>(() => createExample(allowed))
+export function useTrainingSession(
+  allowed: Operation[],
+  { exampleMs, maxLives }: SessionRules,
+  cache: SkillCache,
+  review?: Set<string>,
+) {
+  const [initial] = useState(() => createSeries(allowed, review))
+  const series = useRef(initial)
+  const [example, setExample] = useState<Example>(() =>
+    nextTask(series.current, cache.profile, Math.random, Date.now()),
+  )
   const [answer, setAnswer] = useState('')
   const [elapsed, setElapsed] = useState(0)
   const [solved, setSolved] = useState(0)
@@ -65,6 +75,10 @@ export function useTrainingSession(allowed: Operation[], { exampleMs, maxLives }
       ]
       const nextLives = correct ? lives : lives - 1
 
+      const score = scoreAnswer(correct, timeMs, exampleMs)
+      const now = Date.now()
+      recordAnswer(series.current, cache.profile, example, score, timeMs, now)
+      cache.save(example, score, timeMs, now)
       setAnswers(nextAnswers)
       setRecent((items) =>
         [...items, { id: example.id, text: `${task} = ${given ?? '?'}`, correct }].slice(-RECENT_LIMIT),
@@ -79,11 +93,11 @@ export function useTrainingSession(allowed: Operation[], { exampleMs, maxLives }
         return
       }
 
-      const next = createExample(allowed, task)
+      const next = nextTask(series.current, cache.profile, Math.random, Date.now())
       showExample(next)
       setAnnouncement(`${message} Следующий пример: ${exampleText(next)}`)
     },
-    [allowed, answers, example, exampleMs, lives, showExample],
+    [cache, answers, example, exampleMs, lives, showExample],
   )
 
   useEffect(() => {
@@ -132,7 +146,8 @@ export function useTrainingSession(allowed: Operation[], { exampleMs, maxLives }
 
   const restart = useCallback(() => {
     handledExample.current = null
-    showExample(createExample(allowed))
+    series.current = createSeries(allowed, review)
+    showExample(nextTask(series.current, cache.profile, Math.random, Date.now()))
     setSolved(0)
     setLives(maxLives)
     setRecent([])
@@ -140,7 +155,7 @@ export function useTrainingSession(allowed: Operation[], { exampleMs, maxLives }
     setMistakes(0)
     setFinished(false)
     setAnnouncement('')
-  }, [allowed, maxLives, showExample])
+  }, [allowed, cache, review, maxLives, showExample])
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {

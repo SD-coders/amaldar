@@ -4,7 +4,10 @@ import { usePageTitle } from '../../lib/use-page-title'
 import { loadSettings } from '../profile/settings'
 import { operations, type Operation } from './example'
 import { Keypad } from './keypad'
-import { parseOperations } from './operations'
+import { reviewKeys } from './task-selection'
+import type { SkillCache } from './use-skill-profile'
+import { useSkillProfile } from './use-skill-profile'
+import { loadSavedOperations, parseOperations, practiceHref } from './operations'
 import { RecentAnswers } from './recent-answers'
 import { SessionSummary } from './session-summary'
 import { TrainingExample } from './training-example'
@@ -22,22 +25,42 @@ export function TrainingPage() {
   usePageTitle('Тренировка — amaldar')
 
   const { query } = useLocation()
-  // Без параметра ops или с неверным параметром в серии все операции.
-  const allowed = useMemo(() => parseOperations(query.ops) ?? operations, [query.ops])
-
-  // Ключ пересоздаёт тренировку, если операции в адресе сменились без
-  // перезагрузки: иначе на экране остался бы пример из прошлого набора.
-  return <TrainingSession key={allowed.join(',')} allowed={allowed} />
+  const review = query.mode === 'review'
+  const allowed = useMemo(
+    () => parseOperations(query.ops) ?? (review ? loadSavedOperations() : operations),
+    [query.ops, review],
+  )
+  const cache = useSkillProfile()
+  const key = [review, ...allowed].join(',')
+  if (review && !cache.ready && !reviewKeys(cache.profile, allowed).size) {
+    return <main class="p-8 text-center text-ink-muted">Загружаем ошибки…</main>
+  }
+  return <PracticeStart key={key} allowed={allowed} review={review} cache={cache} />
 }
 
-function TrainingSession({ allowed }: { allowed: Operation[] }) {
+type PracticeProps = { allowed: Operation[]; cache: SkillCache }
+
+function PracticeStart({ allowed, cache, review }: PracticeProps & { review: boolean }) {
+  const [keys] = useState(() => review ? reviewKeys(cache.profile, allowed) : undefined)
+  if (keys?.size === 0) {
+    return (
+      <main class="flex min-h-dvh flex-col items-center justify-center gap-5 bg-page text-ink">
+        <h1 class="text-display">Пока нет ошибок для повтора</h1>
+        <a class="text-accent underline" href={practiceHref(allowed)}>Начать обычную серию</a>
+      </main>
+    )
+  }
+  return <TrainingSession allowed={allowed} cache={cache} review={keys} />
+}
+
+function TrainingSession({ allowed, cache, review }: PracticeProps & { review?: Set<string> }) {
   const { route } = useLocation()
   // Настройки из профиля читаем один раз: серия идёт по правилам, с которыми началась.
   const [settings] = useState(loadSettings)
   const session = useTrainingSession(allowed, {
     exampleMs: settings.exampleSeconds * 1000,
     maxLives: settings.lives,
-  })
+  }, cache, review)
   const exampleSeconds = settings.exampleSeconds.toFixed(1).replace('.', ',')
   const save = useSeriesSave(session.answers, session.finished)
   const answerRef = useRef<HTMLInputElement>(null)
