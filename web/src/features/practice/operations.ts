@@ -1,4 +1,4 @@
-import { operations, type Operation } from './example'
+import { operations, type Operation } from './example.ts'
 
 const STORAGE_KEY = 'amaldar.operations'
 
@@ -15,9 +15,10 @@ export function parseOperations(value: string | null | undefined): Operation[] |
 }
 
 // Адрес тренировки с выбранными операциями. Если выбраны все, параметр не нужен.
-export function practiceHref(selected: Operation[]) {
-  if (selected.length === 0 || selected.length === operations.length) return '/practice'
-  return `/practice?ops=${selected.join(',')}`
+export function practiceHref(selected: Operation[], mode?: 'review') {
+  const path = mode === 'review' ? '/practice?mode=review' : '/practice'
+  if (selected.length === 0 || selected.length === operations.length) return path
+  return `${path}${mode ? '&' : '?'}ops=${selected.join(',')}`
 }
 
 export function loadSavedOperations(): Operation[] {

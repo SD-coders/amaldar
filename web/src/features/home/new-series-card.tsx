@@ -3,7 +3,6 @@ import { ButtonLink } from '../../components/ui/button'
 import { cn } from '../../lib/cn'
 import { operations, type Operation } from '../practice/example'
 import { loadSavedOperations, practiceHref, saveOperations } from '../practice/operations'
-
 import { weakKeys } from '../practice/task-selection'
 import { useSkillProfile } from '../practice/use-skill-profile'
 
@@ -90,7 +89,7 @@ export function NewSeriesCard() {
       <div class="flex w-full flex-col gap-3 lg:w-64 lg:shrink-0">
         <ButtonLink href={practiceHref(selected)}>Начать серию</ButtonLink>
         {count > 0 && (
-          <ButtonLink variant="secondary" href={`/practice?mode=review&ops=${selected.join(',')}`}>
+          <ButtonLink variant="secondary" href={practiceHref(selected, 'review')}>
             Отработать ошибки · {count}
           </ButtonLink>
         )}

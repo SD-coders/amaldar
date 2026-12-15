@@ -7,7 +7,8 @@ import {
   type SeriesAnswer,
 } from './example'
 import { createSeries, nextTask, recordAnswer, scoreAnswer } from './task-selection'
-import type { SkillCache } from './use-skill-profile'
+import type { Review } from './task-selection'
+import type { SkillCache } from './profile-sync'
 
 // Больше ответов в одной серии сервер не принимает.
 export const MAX_ANSWERS = 500
@@ -24,12 +25,11 @@ export function useTrainingSession(
   allowed: Operation[],
   { exampleMs, maxLives }: SessionRules,
   cache: SkillCache,
-  review?: Set<string>,
+  review?: Review,
 ) {
-  const [initial] = useState(() => createSeries(allowed, review))
-  const series = useRef(initial)
+  const [series] = useState(() => createSeries(allowed, review))
   const [example, setExample] = useState<Example>(() =>
-    nextTask(series.current, cache.profile, Math.random, Date.now()),
+    nextTask(series, cache.profile, Math.random, Date.now()),
   )
   const [answer, setAnswer] = useState('')
   const [elapsed, setElapsed] = useState(0)
@@ -77,7 +77,7 @@ export function useTrainingSession(
 
       const score = scoreAnswer(correct, timeMs, exampleMs)
       const now = Date.now()
-      recordAnswer(series.current, cache.profile, example, score, timeMs, now)
+      recordAnswer(series, cache.profile, example, score, timeMs, now)
       cache.save(example, score, timeMs, now)
       setAnswers(nextAnswers)
       setRecent((items) =>
@@ -93,11 +93,11 @@ export function useTrainingSession(
         return
       }
 
-      const next = nextTask(series.current, cache.profile, Math.random, Date.now())
+      const next = nextTask(series, cache.profile, Math.random, Date.now())
       showExample(next)
       setAnnouncement(`${message} Следующий пример: ${exampleText(next)}`)
     },
-    [cache, answers, example, exampleMs, lives, showExample],
+    [cache, answers, example, exampleMs, lives, series, showExample],
   )
 
   useEffect(() => {
@@ -144,19 +144,6 @@ export function useTrainingSession(
     setFinished(true)
   }, [])
 
-  const restart = useCallback(() => {
-    handledExample.current = null
-    series.current = createSeries(allowed, review)
-    showExample(nextTask(series.current, cache.profile, Math.random, Date.now()))
-    setSolved(0)
-    setLives(maxLives)
-    setRecent([])
-    setAnswers([])
-    setMistakes(0)
-    setFinished(false)
-    setAnnouncement('')
-  }, [allowed, cache, review, maxLives, showExample])
-
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key !== 'Escape' || event.defaultPrevented) return
@@ -184,6 +171,5 @@ export function useTrainingSession(
     changeAnswer,
     erase,
     endSeries,
-    restart,
   }
 }

@@ -92,9 +92,12 @@ export function weakKeys(profile: Profile, allowed: Operation[]) {
 }
 
 // Набор фиксируется на серию, чтобы освоенный в процессе навык не опустошил очередь.
-export function reviewKeys(profile: Profile, allowed: Operation[]) {
-  const keys = weakKeys(profile, allowed)
-  if (!keys.size || keys.size >= 5) return keys
+export type Review = { targets: Set<string>; keys: Set<string> }
+
+export function createReview(profile: Profile, allowed: Operation[]): Review {
+  const targets = weakKeys(profile, allowed)
+  const keys = new Set(targets)
+  if (!keys.size || keys.size >= 5) return { targets, keys }
   const candidates = allowed
     .filter(op => catalog[op].some(skill => keys.has(skill.key)))
     .flatMap(op => catalog[op])
@@ -104,7 +107,7 @@ export function reviewKeys(profile: Profile, allowed: Operation[]) {
     keys.add(skill.key)
     if (keys.size >= 5) break
   }
-  return keys
+  return { targets, keys }
 }
 
 function weighted<T>(items: T[], weight: (item: T) => number, random: () => number) {
@@ -117,17 +120,21 @@ function weighted<T>(items: T[], weight: (item: T) => number, random: () => numb
   return items[items.length - 1]
 }
 
+const targetWeakShare = 0.56
+const balanceWindow = 20
+
 type Retry = { example: Example; due: number }
 
-export function createSeries(allowed: Operation[], review?: Set<string>) {
+export function createSeries(allowed: Operation[], review?: Review) {
   const pool = allowed.length ? allowed : operations
   return {
     pool: pool.map(operation => ({
       operation,
-      skills: review ? catalog[operation].filter(s => review.has(s.key)) : catalog[operation],
+      skills: review ? catalog[operation].filter(s => review.keys.has(s.key)) : catalog[operation],
     })).filter(item => item.skills.length),
-    review: !!review,
+    review,
     count: 0,
+    weakHistory: [] as boolean[],
     recent: [] as { key: string; operation: Operation; score: number }[],
     pending: new Map<string, Retry>(),
     retries: new Map<string, number>(),
@@ -137,8 +144,11 @@ export function createSeries(allowed: Operation[], review?: Set<string>) {
 type Series = ReturnType<typeof createSeries>
 
 export function recordAnswer(series: Series, profile: Profile, example: Example, score: number, time: number, now: number) {
-  updateProfile(profile, example, score, time, now)
   const key = skillKey(example)
+  // Ответ может сразу вывести навык из слабых, поэтому считаем его до обновления.
+  series.weakHistory.push(!!weak(profile.skills.get(key)))
+  if (series.weakHistory.length > balanceWindow) series.weakHistory.shift()
+  updateProfile(profile, example, score, time, now)
   series.count++
   series.recent.push({ key, operation: example.operation, score })
   if (series.recent.length > 10) series.recent.shift()
@@ -150,42 +160,43 @@ export function recordAnswer(series: Series, profile: Profile, example: Example,
 
 export function nextTask(series: Series, profile: Profile, random: () => number, now: number): Example {
   const { recent, count, pending } = series
-  // При совпадении сроков сначала возвращаем более раннюю ошибку.
-  const retry = [...pending.values()].sort((a, b) => a.due - b.due)[0]
-  if (retry && retry.due <= count) {
-    const key = skillKey(retry.example)
-    pending.delete(key)
-    series.retries.set(key, (series.retries.get(key) ?? 0) + 1)
-    return { ...retry.example, id: count + 1 }
-  }
-
   const blocked = new Set(recent.slice(-3).map(item => item.key))
-  const available = series.pool.filter(({ skills }) =>
-    skills.some(s => !blocked.has(s.key) && !pending.has(s.key)))
-  // Если в коротком разборе все свободные навыки ждут второго повтора,
-  // берём ближайший из них. Первый интервал и границы разбора сохраняются.
-  if (!available.length) {
-    const earliest = [...pending.entries()]
-      .filter(([key]) => !blocked.has(key))
-      .sort(([, a], [, b]) => a.due - b.due)[0]
-    if (!earliest) throw new Error('Нет доступных навыков')
-    const [key, item] = earliest
+  const free = (s: Skill) => !blocked.has(s.key) && !pending.has(s.key)
+  const available = series.pool.filter(({ skills }) => skills.some(free))
+
+  // Первый повтор привязан к четвёртому шагу после ошибки. Если на этом же
+  // шаге назначен второй повтор другого навыка, он ждёт свободного места.
+  // В коротком разборе свободных навыков иногда нет до второго повтора.
+  const retry = [...pending.entries()]
+    .filter(([key, item]) => !blocked.has(key) && (item.due <= count || !available.length))
+    .sort(([keyA, a], [keyB, b]) =>
+      (series.retries.get(keyA) ?? 0) - (series.retries.get(keyB) ?? 0) || a.due - b.due,
+    )[0]
+  if (retry) {
+    const [key, item] = retry
     pending.delete(key)
     series.retries.set(key, (series.retries.get(key) ?? 0) + 1)
     return { ...item.example, id: count + 1 }
   }
+  if (!available.length) throw new Error('Нет доступных навыков')
 
   const mean = (op: Operation) => profile.operations.get(op)?.mastery ?? 0.5
-  // Удвоение веса помогает с балансом, но при большой разнице в освоенности
-  // редкая операция может не выпасть вообще за короткую серию.
-  const missing = available.filter(item => !recent.some(r => r.operation === item.operation))
-  const pool = count >= 10 && missing.length ? missing : available
+  // Дополнительные навыки нужны лишь для интервалов между повторами.
+  // Сначала ограничиваем операции, затем навыки внутри операции.
+  const targets = series.review?.targets
+  const primary = targets
+    ? available.filter(({ skills }) => skills.some(s => targets.has(s.key) && free(s)))
+    : []
+  const eligible = primary.length ? primary : available
+  // При большой разнице в освоенности удвоения веса редкой операции недостаточно.
+  const missing = eligible.filter(item => !recent.some(r => r.operation === item.operation))
+  const pool = count >= 10 && missing.length ? missing : eligible
   const { operation, skills } = weighted(pool, ({ operation }) => {
     const coverage = recent.some(item => item.operation === operation) ? 1 : 2
     return coverage * (0.1 + 2 * (1 - mean(operation)) ** 2)
   }, random)
 
-  const candidates = skills.filter(s => !blocked.has(s.key) && !pending.has(s.key))
+  const candidates = skills.filter(s => free(s) && (!primary.length || targets?.has(s.key)))
   const correct = recent.filter(item => item.score > 0).length
   const easy = count < 3 || (recent.length === 10 && correct < 6)
   const fast = correct === 10 && recent.every(item => item.score >= 0.8)
@@ -198,7 +209,12 @@ export function nextTask(series: Series, profile: Profile, random: () => number,
   // Сначала выделяем долю слабым навыкам, затем применяем веса внутри группы.
   let group = strong.length ? strong : candidates
   if (!strong.length && mistakes.length && mistakes.length < candidates.length) {
-    const preferWeak = (series.review && count === 0) || random() < (series.review || fast ? 0.8 : 0.58)
+    // Если у части операций нет слабых навыков, компенсируем пропуски
+    // на следующих шагах, сохраняя шанс получить новый или сильный навык.
+    const history = series.weakHistory
+    const deficit = targetWeakShare * history.length - history.filter(Boolean).length
+    const chance = Math.max(0.1, Math.min(0.95, (fast ? 0.8 : 0.58) + 0.5 * deficit))
+    const preferWeak = series.review ? count === 0 || random() < 0.8 : random() < chance
     group = preferWeak
       ? mistakes
       : candidates.filter(s => !weak(progress(s)))

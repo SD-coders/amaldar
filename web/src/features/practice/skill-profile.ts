@@ -3,45 +3,77 @@ import type { Operation } from './example.ts'
 import { catalog, emptyProfile, scoreAnswer } from './task-selection.ts'
 import type { Profile, Progress } from './task-selection.ts'
 
+export const storageKey = 'amaldar.skills'
+const version = 1
+const maxSkills = 300
 const keys = new Set(Object.values(catalog).flat().map(skill => skill.key))
-const validCount = (n: number) => Number.isSafeInteger(n) && n > 0
-const validMastery = (n: number) => Number.isFinite(n) && n >= 0 && n <= 1
 
-function validProgress(p: Progress) {
-  return p && validCount(p.attempts) && validMastery(p.mastery)
-    && Number.isInteger(p.correct) && p.correct >= 0 && p.correct <= p.attempts
-    && [0, 0.5, 0.8, 1].includes(p.lastScore) && validCount(p.lastSeenAt)
-    && (p.lastWrongAt === null || (validCount(p.lastWrongAt) && p.lastWrongAt <= p.lastSeenAt))
-    && Number.isFinite(p.avgTimeMs) && p.avgTimeMs >= 0 && p.avgTimeMs <= 10000
+function validCount(n: unknown): n is number {
+  return typeof n === 'number' && Number.isSafeInteger(n) && n > 0
 }
 
-export function readProfile(key: string) {
+function validMastery(n: unknown): n is number {
+  return typeof n === 'number' && n >= 0 && n <= 1
+}
+
+function parseProgress(value: unknown): Progress | undefined {
+  if (!value || typeof value !== 'object') return
+  const { attempts, correct, mastery, lastScore, lastSeenAt, lastWrongAt, avgTimeMs } =
+    value as Record<string, unknown>
+  if (!validCount(attempts) || !validMastery(mastery) || !validCount(lastSeenAt)) return
+  if (typeof correct !== 'number' || !Number.isInteger(correct) || correct < 0 || correct > attempts) return
+  if (typeof lastScore !== 'number' || ![0, 0.5, 0.8, 1].includes(lastScore)) return
+  if (lastWrongAt !== null && (!validCount(lastWrongAt) || lastWrongAt > lastSeenAt)) return
+  if (typeof avgTimeMs !== 'number' || !Number.isFinite(avgTimeMs) || avgTimeMs < 0 || avgTimeMs > 10000) return
+  return { attempts, correct, mastery, lastScore, lastSeenAt, lastWrongAt, avgTimeMs }
+}
+
+// Не переносим посторонние поля из хранилища или из объектов в памяти.
+function parseProfile(skills: unknown, totals: unknown) {
   const profile = emptyProfile()
-  try {
-    const data = JSON.parse(localStorage.getItem(key) ?? 'null')
-    if (data?.version !== 1 || !Array.isArray(data.skills) || data.skills.length > 300) return profile
-    for (const [id, progress] of data.skills) {
-      if (keys.has(id) && validProgress(progress)) profile.skills.set(id, progress)
+  if (Array.isArray(skills)) {
+    for (const entry of skills) {
+      if (!Array.isArray(entry) || !keys.has(entry[0])) continue
+      const progress = parseProgress(entry[1])
+      if (progress) profile.skills.set(entry[0], progress)
     }
-    for (const [op, value] of data.operations) {
-      if (operations.includes(op) && validCount(value.attempts) && validMastery(value.mastery)) {
-        profile.operations.set(op, value)
+  }
+  if (Array.isArray(totals)) {
+    for (const entry of totals) {
+      if (!Array.isArray(entry) || !operations.includes(entry[0])) continue
+      const { attempts, mastery } = entry[1] ?? {}
+      if (validCount(attempts) && validMastery(mastery)) {
+        profile.operations.set(entry[0], { attempts, mastery })
       }
     }
-  } catch {
-    return emptyProfile()
+  }
+  if (profile.skills.size > maxSkills) {
+    const ranked = [...profile.skills].sort(([, a], [, b]) =>
+      b.lastSeenAt - a.lastSeenAt || a.mastery - b.mastery,
+    )
+    profile.skills = new Map(ranked.slice(0, maxSkills))
   }
   return profile
 }
 
-export function saveProfile(key: string, profile: Profile) {
-  const skills = [...profile.skills]
-  if (skills.length > 300) {
-    skills.sort(([, a], [, b]) => b.lastSeenAt - a.lastSeenAt || a.mastery - b.mastery)
-    skills.length = 300
-  }
+export function readProfile(key: string) {
   try {
-    localStorage.setItem(key, JSON.stringify({ version: 1, skills, operations: [...profile.operations] }))
+    const data = JSON.parse(localStorage.getItem(key) ?? 'null')
+    if (data?.version === version) return parseProfile(data.skills, data.operations)
+  } catch {
+    // Браузер может запретить даже чтение localStorage.
+  }
+  return emptyProfile()
+}
+
+export function saveProfile(key: string, profile: Profile) {
+  try {
+    const clean = parseProfile([...profile.skills], [...profile.operations])
+    localStorage.setItem(key, JSON.stringify({
+      version,
+      skills: [...clean.skills],
+      operations: [...clean.operations],
+    }))
   } catch {
     // При запрете записи профиль продолжает работать в памяти.
   }

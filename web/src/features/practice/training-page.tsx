@@ -4,8 +4,9 @@ import { usePageTitle } from '../../lib/use-page-title'
 import { loadSettings } from '../profile/settings'
 import { operations, type Operation } from './example'
 import { Keypad } from './keypad'
-import { reviewKeys } from './task-selection'
-import type { SkillCache } from './use-skill-profile'
+import { createReview, weakKeys } from './task-selection'
+import type { Review } from './task-selection'
+import type { SkillCache } from './profile-sync'
 import { useSkillProfile } from './use-skill-profile'
 import { loadSavedOperations, parseOperations, practiceHref } from './operations'
 import { RecentAnswers } from './recent-answers'
@@ -22,27 +23,35 @@ const hints = [
 ]
 
 export function TrainingPage() {
-  usePageTitle('Тренировка — amaldar')
-
   const { query } = useLocation()
   const review = query.mode === 'review'
+  usePageTitle(review ? 'Отработка ошибок — amaldar' : 'Тренировка — amaldar')
+  const [round, setRound] = useState(0)
   const allowed = useMemo(
     () => parseOperations(query.ops) ?? (review ? loadSavedOperations() : operations),
     [query.ops, review],
   )
   const cache = useSkillProfile()
-  const key = [review, ...allowed].join(',')
-  if (review && !cache.ready && !reviewKeys(cache.profile, allowed).size) {
+  const key = [round, review, ...allowed].join(',')
+  if (review && !cache.ready && !weakKeys(cache.profile, allowed).size) {
     return <main class="p-8 text-center text-ink-muted">Загружаем ошибки…</main>
   }
-  return <PracticeStart key={key} allowed={allowed} review={review} cache={cache} />
+  return (
+    <PracticeStart
+      key={key}
+      allowed={allowed}
+      review={review}
+      cache={cache}
+      onRestart={() => setRound(value => value + 1)}
+    />
+  )
 }
 
-type PracticeProps = { allowed: Operation[]; cache: SkillCache }
+type PracticeProps = { allowed: Operation[]; cache: SkillCache; onRestart: () => void }
 
-function PracticeStart({ allowed, cache, review }: PracticeProps & { review: boolean }) {
-  const [keys] = useState(() => review ? reviewKeys(cache.profile, allowed) : undefined)
-  if (keys?.size === 0) {
+function PracticeStart({ allowed, cache, review, onRestart }: PracticeProps & { review: boolean }) {
+  const [plan] = useState(() => review ? createReview(cache.profile, allowed) : undefined)
+  if (plan?.targets.size === 0) {
     return (
       <main class="flex min-h-dvh flex-col items-center justify-center gap-5 bg-page text-ink">
         <h1 class="text-display">Пока нет ошибок для повтора</h1>
@@ -50,10 +59,10 @@ function PracticeStart({ allowed, cache, review }: PracticeProps & { review: boo
       </main>
     )
   }
-  return <TrainingSession allowed={allowed} cache={cache} review={keys} />
+  return <TrainingSession allowed={allowed} cache={cache} review={plan} onRestart={onRestart} />
 }
 
-function TrainingSession({ allowed, cache, review }: PracticeProps & { review?: Set<string> }) {
+function TrainingSession({ allowed, cache, review, onRestart }: PracticeProps & { review?: Review }) {
   const { route } = useLocation()
   // Настройки из профиля читаем один раз: серия идёт по правилам, с которыми началась.
   const [settings] = useState(loadSettings)
@@ -131,14 +140,9 @@ function TrainingSession({ allowed, cache, review }: PracticeProps & { review?: 
     else route('/app')
   }
 
-  const handleRestart = () => {
-    session.restart()
-    focusAnswer()
-  }
-
   return (
     <div class="relative flex min-h-dvh flex-col bg-surface grid-paper">
-      <h1 class="sr-only">Тренировка устного счёта</h1>
+      <h1 class="sr-only">{review ? 'Отработка ошибок' : 'Тренировка устного счёта'}</h1>
 
       <TrainingHeader
         solved={session.solved}
@@ -191,7 +195,7 @@ function TrainingSession({ allowed, cache, review }: PracticeProps & { review?: 
           mistakes={session.mistakes}
           saveStatus={save.status}
           onRetry={save.retry}
-          onRestart={handleRestart}
+          onRestart={onRestart}
         />
       ) : null}
 

@@ -23,7 +23,11 @@ func TestGetTrainingProfile(t *testing.T) {
 
 	router := gin.New()
 	Register(router.Group("/api"), db, true)
-	get := func(cookie *http.Cookie, wantStatus int) store.TrainingProfile {
+	type responseProfile struct {
+		UserID int64 `json:"user_id"`
+		store.TrainingProfile
+	}
+	get := func(cookie *http.Cookie, wantStatus int) responseProfile {
 		t.Helper()
 		req := httptest.NewRequest(http.MethodGet, "https://amaldar.test/api/training/profile", nil)
 		if cookie != nil {
@@ -34,7 +38,7 @@ func TestGetTrainingProfile(t *testing.T) {
 		if response.Code != wantStatus {
 			t.Fatalf("GET training profile: got %d, want %d (%s)", response.Code, wantStatus, response.Body)
 		}
-		var profile store.TrainingProfile
+		var profile responseProfile
 		if err := json.Unmarshal(response.Body.Bytes(), &profile); err != nil {
 			t.Fatal(err)
 		}
@@ -71,7 +75,7 @@ func TestGetTrainingProfile(t *testing.T) {
 	save(otherID, now, multiply)
 
 	empty := get(cookie, http.StatusOK)
-	if empty.Operations == nil || len(empty.Operations) != 0 || empty.Skills == nil || len(empty.Skills) != 0 {
+	if empty.UserID != userID || empty.Operations == nil || len(empty.Operations) != 0 || empty.Skills == nil || len(empty.Skills) != 0 {
 		t.Fatalf("unexpected empty profile: %+v", empty)
 	}
 
@@ -105,6 +109,19 @@ func TestGetTrainingProfile(t *testing.T) {
 		t.Fatalf("unexpected profile: %+v", profile)
 	}
 
+	// Порядок записи серий может отличаться от времени ответа. При одинаковом
+	// времени у всех ответов серии решает их порядок внутри серии.
+	save(userID, yesterday, multiply)
+	late := get(cookie, http.StatusOK)
+	if len(late.Skills) == 0 || late.Skills[0].LastAt != now || !late.Skills[0].LastWrong {
+		t.Fatalf("поздняя запись старой серии изменила последнюю ошибку: %+v", late.Skills)
+	}
+	save(userID, now, store.Answer{Operation: "divide", A: 56, B: 8, TimeMS: 10000}, multiply)
+	sameTime := get(cookie, http.StatusOK)
+	if len(sameTime.Skills) == 0 || sameTime.Skills[0].LastWrong || sameTime.Skills[0].Attempts != 5 {
+		t.Fatalf("последний ответ серии должен быть верным: %+v", sameTime.Skills)
+	}
+
 	largeID, largeCookie := account("large@example.com")
 	var weak, recent []store.Answer
 	for i := range 120 {
@@ -116,7 +133,7 @@ func TestGetTrainingProfile(t *testing.T) {
 	save(largeID, old, weak...)
 	save(largeID, now, recent...)
 	large := get(largeCookie, http.StatusOK)
-	if len(large.Skills) != 200 || len(large.Operations) != 1 || large.Operations[0].Attempts != 240 {
+	if large.UserID != largeID || len(large.Skills) != 200 || len(large.Operations) != 1 || large.Operations[0].Attempts != 240 {
 		t.Fatalf("unexpected profile size: %d skills, operations %+v", len(large.Skills), large.Operations)
 	}
 	for i, skill := range large.Skills {

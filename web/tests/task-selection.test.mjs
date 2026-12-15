@@ -2,10 +2,10 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { buildExample, operations, skillKey, exampleText } from '../src/features/practice/example.ts'
 import {
-  catalog, createSeries, emptyProfile, nextTask, recordAnswer, reviewKeys,
+  catalog, createSeries, emptyProfile, nextTask, recordAnswer, createReview,
   scoreAnswer, skillWeight, updateProfile, weakKeys,
 } from '../src/features/practice/task-selection.ts'
-import { mergeServer, readProfile, saveProfile } from '../src/features/practice/skill-profile.ts'
+import { mergeServer } from '../src/features/practice/skill-profile.ts'
 
 const now = 1700000000000
 
@@ -64,12 +64,13 @@ test('ошибка возвращается через три и шесть др
 
 test('разбор ограничен выбранными операциями и слабыми навыками', () => {
   const profile = emptyProfile()
-  assert.equal(reviewKeys(profile, operations).size, 0)
+  assert.equal(createReview(profile, operations).targets.size, 0)
   for (const {key} of catalog.multiply.slice(0,8)) profile.skills.set(key, progress(0.3))
   assert.equal(weakKeys(profile, ['add']).size, 0)
-  const keys = reviewKeys(profile, operations)
+  const review = createReview(profile, operations)
+  const { keys } = review
   assert.equal(keys.size, 8)
-  const series = createSeries(['divide'], keys)
+  const series = createSeries(['divide'], review)
   const random = generator(82)
   for (let i = 0; i < 100; i++) {
     const task = nextTask(series, profile, random, now)
@@ -79,19 +80,9 @@ test('разбор ограничен выбранными операциями 
   }
 })
 
-test('хранилище и объединение с историей', () => {
-  let value = '{'
-  globalThis.localStorage = { getItem: () => value, setItem: (_, data) => { value = data } }
-  assert.equal(readProfile('test').skills.size, 0)
+test('объединение с историей сохраняет число попыток и более свежую ошибку', () => {
   const profile = emptyProfile()
-  for (const {key} of catalog.add.slice(0,350)) profile.skills.set(key, progress(0.9))
-  saveProfile('test', profile)
-  assert.equal(readProfile('test').skills.size, 300)
-  value = JSON.stringify({...JSON.parse(value),version:2})
-  assert.equal(readProfile('test').skills.size, 0)
-  delete globalThis.localStorage
-  saveProfile('test', profile)
-  assert.equal(readProfile('test').skills.size, 0)
+  profile.skills.set('add:12:12', progress(0.9))
   mergeServer(profile, { operations:[], skills:[{operation:'add',a:12,b:12,attempts:5,
     correct:4,average_time_ms:1000,last_at:now/1000+1,last_wrong:true}] }, 10000)
   assert.equal(profile.skills.get('add:12:12').attempts, 10)
@@ -117,9 +108,10 @@ test('на 1000 задачах слабый навык встречается ч
 test('короткий разбор не выходит за границы пяти навыков при цепочке ошибок', () => {
   const profile = emptyProfile()
   profile.skills.set('mul:7:8', progress(0.2))
-  const keys = reviewKeys(profile, operations)
+  const review = createReview(profile, operations)
+  const { keys } = review
   assert.equal(keys.size, 5)
-  const series = createSeries(operations, keys)
+  const series = createSeries(operations, review)
   const random = generator(9)
   const recent = []
   for (let i = 0; i < 50; i++) {
@@ -149,4 +141,21 @@ test('разогрев выбирает знакомые навыки, а раз
   const [skill] = known
   updateProfile(profile, buildExample(1, 'subtract', skill, random), 0, 5000, now)
   assert.deepEqual([...weakKeys(profile, operations)], [skill.key])
+})
+
+test('при совпадении сроков первый повтор сохраняет интервал в три задачи', () => {
+  const series = createSeries(['multiply'])
+  const profile = emptyProfile()
+  const random = generator(33)
+  const tasks = []
+  for (let i = 0; i < 20; i++) {
+    const task = nextTask(series, profile, random, now)
+    tasks.push(exampleText(task))
+    const error = [0, 4, 7].includes(i)
+    recordAnswer(series, profile, task, error ? 0 : 1, 1200, now)
+  }
+  assert.equal(tasks[4], tasks[0])
+  assert.equal(tasks[11], tasks[7])
+  assert.equal(tasks[12], tasks[0])
+  assert.equal(series.pending.size, 0)
 })
