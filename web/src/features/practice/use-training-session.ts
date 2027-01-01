@@ -26,10 +26,12 @@ export function useTrainingSession(
   { exampleMs, maxLives }: SessionRules,
   cache: SkillCache,
   review?: Review,
+  // Готовый список примеров. Серия заканчивается вместе с ним.
+  tasks?: Example[],
 ) {
   const [series] = useState(() => createSeries(allowed, review))
   const [example, setExample] = useState<Example>(() =>
-    nextTask(series, cache.profile, Math.random, Date.now()),
+    tasks?.[0] ?? nextTask(series, cache.profile, Math.random, Date.now()),
   )
   const [answer, setAnswer] = useState('')
   const [elapsed, setElapsed] = useState(0)
@@ -87,17 +89,17 @@ export function useTrainingSession(
       if (!correct) setMistakes((value) => value + 1)
       setLives(nextLives)
 
-      if (nextLives <= 0 || nextAnswers.length >= MAX_ANSWERS) {
+      if (nextLives <= 0 || nextAnswers.length >= (tasks?.length ?? MAX_ANSWERS)) {
         setAnnouncement(`${message} Серия закончена.`)
         setFinished(true)
         return
       }
 
-      const next = nextTask(series, cache.profile, Math.random, Date.now())
+      const next = tasks?.[nextAnswers.length] ?? nextTask(series, cache.profile, Math.random, Date.now())
       showExample(next)
       setAnnouncement(`${message} Следующий пример: ${exampleText(next)}`)
     },
-    [cache, answers, example, exampleMs, lives, series, showExample],
+    [cache, answers, example, exampleMs, lives, series, showExample, tasks],
   )
 
   useEffect(() => {

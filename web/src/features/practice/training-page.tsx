@@ -9,6 +9,8 @@ import type { Review } from './task-selection'
 import type { SkillCache } from './profile-sync'
 import { useSkillProfile } from './use-skill-profile'
 import { loadSavedOperations, parseOperations, practiceHref } from './operations'
+import { createPairSeries, parsePair } from './pair-series'
+import type { Pair } from './pair-series'
 import { RecentAnswers } from './recent-answers'
 import { SessionSummary } from './session-summary'
 import { TrainingExample } from './training-example'
@@ -24,15 +26,20 @@ const hints = [
 
 export function TrainingPage() {
   const { query } = useLocation()
-  const review = query.mode === 'review'
-  usePageTitle(review ? 'Отработка ошибок — amaldar' : 'Тренировка — amaldar')
+  const pair = useMemo(() => parsePair(query.pair), [query.pair])
+  const review = !pair && query.mode === 'review'
+  usePageTitle(
+    pair
+      ? `Тренировка ${pair.a} × ${pair.b} — amaldar`
+      : review ? 'Отработка ошибок — amaldar' : 'Тренировка — amaldar',
+  )
   const [round, setRound] = useState(0)
   const allowed = useMemo(
     () => parseOperations(query.ops) ?? (review ? loadSavedOperations() : operations),
     [query.ops, review],
   )
   const cache = useSkillProfile()
-  const key = [round, review, ...allowed].join(',')
+  const key = [round, review, pair?.a, pair?.b, ...allowed].join(',')
   if (review && !cache.ready && !weakKeys(cache.profile, allowed).size) {
     return <main class="p-8 text-center text-ink-muted">Загружаем ошибки…</main>
   }
@@ -41,15 +48,21 @@ export function TrainingPage() {
       key={key}
       allowed={allowed}
       review={review}
+      pair={pair}
       cache={cache}
       onRestart={() => setRound(value => value + 1)}
     />
   )
 }
 
-type PracticeProps = { allowed: Operation[]; cache: SkillCache; onRestart: () => void }
+type PracticeProps = {
+  allowed: Operation[]
+  cache: SkillCache
+  pair: Pair | null
+  onRestart: () => void
+}
 
-function PracticeStart({ allowed, cache, review, onRestart }: PracticeProps & { review: boolean }) {
+function PracticeStart({ allowed, cache, review, pair, onRestart }: PracticeProps & { review: boolean }) {
   // Пустой экран может получить ошибки после восстановления сети.
   // Фиксируем набор только с момента начала разбора.
   const plan = useRef<Review | undefined>(undefined)
@@ -65,18 +78,28 @@ function PracticeStart({ allowed, cache, review, onRestart }: PracticeProps & { 
       </main>
     )
   }
-  return <TrainingSession allowed={allowed} cache={cache} review={plan.current} onRestart={onRestart} />
+  return (
+    <TrainingSession
+      allowed={allowed}
+      cache={cache}
+      review={plan.current}
+      pair={pair}
+      onRestart={onRestart}
+    />
+  )
 }
 
-function TrainingSession({ allowed, cache, review, onRestart }: PracticeProps & { review?: Review }) {
+function TrainingSession({ allowed, cache, review, pair, onRestart }: PracticeProps & { review?: Review }) {
   const { route } = useLocation()
   // Настройки из профиля читаем один раз: серия идёт по правилам, с которыми началась.
   const [settings] = useState(loadSettings)
+  const [tasks] = useState(() => (pair ? createPairSeries(pair, Math.random) : undefined))
   const session = useTrainingSession(allowed, {
     exampleMs: settings.exampleSeconds * 1000,
     maxLives: settings.lives,
-  }, cache, review)
+  }, cache, review, tasks)
   const exampleSeconds = settings.exampleSeconds.toFixed(1).replace('.', ',')
+  const position = tasks ? `Пример ${session.example.id} из ${tasks.length} · ` : ''
   const save = useSeriesSave(session.answers, session.finished, cache)
   const answerRef = useRef<HTMLInputElement>(null)
 
@@ -148,7 +171,11 @@ function TrainingSession({ allowed, cache, review, onRestart }: PracticeProps & 
 
   return (
     <div class="relative flex min-h-dvh flex-col bg-surface grid-paper">
-      <h1 class="sr-only">{review ? 'Отработка ошибок' : 'Тренировка устного счёта'}</h1>
+      <h1 class="sr-only">
+        {pair
+          ? `Тренировка пары ${pair.a} × ${pair.b}`
+          : review ? 'Отработка ошибок' : 'Тренировка устного счёта'}
+      </h1>
 
       <TrainingHeader
         solved={session.solved}
@@ -164,9 +191,9 @@ function TrainingSession({ allowed, cache, review, onRestart }: PracticeProps & 
           id="training-rule"
           class="text-center text-[13px] leading-[1.45] text-ink-muted md:text-label"
         >
-          <span class="md:hidden">{exampleSeconds} с на пример</span>
+          <span class="md:hidden">{position}{exampleSeconds} с на пример</span>
           <span class="hidden md:inline">
-            {exampleSeconds} с на пример · ошибка или конец времени снимают жизнь
+            {position}{exampleSeconds} с на пример · ошибка или конец времени снимают жизнь
           </span>
         </p>
 
