@@ -4,8 +4,7 @@ import { AppHeader } from '../../components/app-header'
 import { Button } from '../../components/ui/button'
 import { usePageTitle } from '../../lib/use-page-title'
 import { logout, session } from '../auth/session'
-import { StatCard } from '../home/stat-card'
-import { profileStats } from './profile-data'
+import { ProfileStats } from './profile-stats'
 import { SettingsCard } from './settings-card'
 
 export function ProfilePage() {
@@ -62,11 +61,7 @@ export function ProfilePage() {
           </Button>
         </section>
 
-        <section aria-label="Показатели" class="grid grid-cols-1 gap-4 min-[520px]:grid-cols-2 lg:grid-cols-4">
-          {profileStats.map((stat) => (
-            <StatCard key={stat.label} {...stat} />
-          ))}
-        </section>
+        <ProfileStats />
 
         <SettingsCard />
       </main>
