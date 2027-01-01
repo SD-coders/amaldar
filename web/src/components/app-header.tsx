@@ -1,6 +1,8 @@
 import { useLocation } from 'preact-iso'
 import { session } from '../features/auth/session'
+import { displayName } from '../features/profile/display-name'
 import { cn } from '../lib/cn'
+import { Avatar } from './avatar'
 import { Brand } from './brand'
 
 const tabs = [
@@ -60,9 +62,8 @@ function Account() {
     return null
   }
 
-  // У старых аккаунтов, созданных по имени пользователя, почты нет.
-  const label = current.user.email ?? 'Профиль'
-  const active = path === '/profile'
+  const label = displayName(current.user)
+  const active = path.startsWith('/profile')
 
   // Выход живёт в профиле, как в макете.
   return (
@@ -76,12 +77,7 @@ function Account() {
         active && 'bg-subtle',
       )}
     >
-      <span
-        aria-hidden="true"
-        class="flex size-7 shrink-0 items-center justify-center rounded-sm bg-accent text-label font-medium text-on-accent"
-      >
-        {label.charAt(0).toUpperCase()}
-      </span>
+      <Avatar emoji={current.user.avatar} name={label} />
       <span class="hidden max-w-[220px] truncate text-label text-ink sm:block" title={label}>
         {label}
       </span>

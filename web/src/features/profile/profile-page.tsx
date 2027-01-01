@@ -1,9 +1,11 @@
 import { useState } from 'preact/hooks'
 import { useLocation } from 'preact-iso'
 import { AppHeader } from '../../components/app-header'
-import { Button } from '../../components/ui/button'
+import { Avatar } from '../../components/avatar'
+import { Button, ButtonLink } from '../../components/ui/button'
 import { usePageTitle } from '../../lib/use-page-title'
 import { logout, session } from '../auth/session'
+import { displayName } from './display-name'
 import { ProfileStats } from './profile-stats'
 import { SettingsCard } from './settings-card'
 
@@ -15,9 +17,13 @@ export function ProfilePage() {
   const [failed, setFailed] = useState(false)
 
   const current = session.value
-  const email = current.status === 'user' ? current.user.email : undefined
-  // У старых аккаунтов без почты ставим первую букву слова «Профиль», как в шапке.
-  const letter = (email ?? 'Профиль').charAt(0).toUpperCase()
+  const user = current.status === 'user' ? current.user : undefined
+  const title = displayName(user ?? {})
+  // Под именем показываем только то, чего нет в заголовке.
+  const details = [
+    user?.nickname && user.nickname !== title ? `@${user.nickname}` : '',
+    user?.email && user.email !== title ? user.email : '',
+  ].filter(Boolean)
 
   async function handleLogout() {
     setPending(true)
@@ -40,15 +46,13 @@ export function ProfilePage() {
           aria-label="Аккаунт"
           class="flex flex-col gap-4 rounded-lg border border-line bg-surface px-5 py-6 sm:flex-row sm:items-center sm:gap-5 sm:px-8"
         >
-          <div
-            aria-hidden="true"
-            class="flex size-16 shrink-0 items-center justify-center rounded-md bg-accent text-[28px] leading-9 font-medium text-on-accent"
-          >
-            {letter}
-          </div>
+          <Avatar emoji={user?.avatar} name={title} size="lg" />
 
           <div class="flex min-w-0 flex-1 flex-col gap-1">
-            <h1 class="text-[24px] leading-[1.29] font-medium break-words text-ink">{email ?? 'Профиль'}</h1>
+            <h1 class="text-[24px] leading-[1.29] font-medium break-words text-ink">{title}</h1>
+            {details.length > 0 ? (
+              <p class="text-label break-words text-ink-muted">{details.join(' · ')}</p>
+            ) : null}
             {failed && (
               <p role="alert" class="text-label text-danger">
                 Не удалось выйти. Попробуйте ещё раз.
@@ -56,9 +60,14 @@ export function ProfilePage() {
             )}
           </div>
 
-          <Button variant="secondary" disabled={pending} onClick={handleLogout} class="self-start sm:self-auto">
-            {pending ? 'Выходим…' : 'Выйти'}
-          </Button>
+          <div class="flex flex-wrap gap-3">
+            <ButtonLink variant="secondary" href="/profile/edit">
+              Редактировать
+            </ButtonLink>
+            <Button variant="secondary" disabled={pending} onClick={handleLogout}>
+              {pending ? 'Выходим…' : 'Выйти'}
+            </Button>
+          </div>
         </section>
 
         <ProfileStats />
