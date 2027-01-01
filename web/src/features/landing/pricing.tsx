@@ -11,7 +11,7 @@ const rows = [
 ]
 
 // Колонки: название строки, бесплатно, подписка
-const columns = 'grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)] gap-x-3 sm:gap-x-0 xl:grid-cols-[400px_360px_360px]'
+const columns = 'grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)] gap-x-3 sm:gap-x-6 xl:grid-cols-[392px_340px_340px]'
 
 export function Pricing() {
   return (
@@ -60,14 +60,15 @@ export function Pricing() {
             </div>
           ))}
 
-          <div class={cn(columns, 'items-center pt-6 max-sm:gap-y-3')}>
-            <p class="font-mono text-xs text-ink-muted max-sm:col-span-3 max-sm:order-last">
+          {/* В узких колонках подписи кнопок переносятся, поэтому до md кнопки идут друг под другом. */}
+          <div class={cn(columns, 'items-center pt-6 max-md:grid-cols-1 max-md:gap-y-3')}>
+            <p class="font-mono text-xs text-ink-muted max-md:order-last">
               подписку можно закрыть в любой день
             </p>
-            <ButtonLink href="/register" variant="secondary" class="h-12 px-3! text-[15px]! sm:px-6!">
+            <ButtonLink href="/register" variant="secondary" class="px-4! text-[15px]!">
               Начать бесплатно
             </ButtonLink>
-            <ButtonLink href="/register" class="px-3! text-[15px]! sm:px-6!">
+            <ButtonLink href="/register" class="px-4! text-[15px]!">
               Подписаться за 990 ₸
             </ButtonLink>
           </div>
