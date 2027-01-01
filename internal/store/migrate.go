@@ -22,6 +22,7 @@ var migrations = []func(ctx context.Context, conn *sql.Conn) error{
 	createAuthAndSeries,
 	createStatsIndexes,
 	createSeriesHistoryIndexes,
+	addProfileFields,
 }
 
 // migrate применяет миграции, которых ещё нет в базе. Если схема актуальна,
@@ -151,6 +152,24 @@ func createSeriesHistoryIndexes(ctx context.Context, conn *sql.Conn) error {
 	_, err := conn.ExecContext(ctx, `
 		CREATE INDEX IF NOT EXISTS series_user_id ON series (user_id, id);
 		CREATE INDEX IF NOT EXISTS answers_series_user_time ON answers (series_id, user_id, time_ms);
+	`)
+	return err
+}
+
+// addProfileFields добавляет поля профиля. У ALTER TABLE нет IF NOT EXISTS,
+// поэтому наличие колонок проверяем сами, как и в остальных миграциях.
+func addProfileFields(ctx context.Context, conn *sql.Conn) error {
+	var exists bool
+	if err := conn.QueryRowContext(ctx, `
+		SELECT EXISTS (SELECT 1 FROM pragma_table_info('users') WHERE name = 'nickname')
+	`).Scan(&exists); err != nil || exists {
+		return err
+	}
+	_, err := conn.ExecContext(ctx, `
+		ALTER TABLE users ADD COLUMN name TEXT;
+		ALTER TABLE users ADD COLUMN nickname TEXT;
+		ALTER TABLE users ADD COLUMN avatar TEXT;
+		CREATE UNIQUE INDEX users_nickname ON users (nickname COLLATE NOCASE);
 	`)
 	return err
 }

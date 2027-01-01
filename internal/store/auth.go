@@ -9,9 +9,14 @@ import (
 
 var ErrEmailTaken = errors.New("email already exists")
 
+// User описывает аккаунт. Поля профиля необязательные, пустая строка
+// означает, что пользователь их не заполнил.
 type User struct {
-	ID    int64  `json:"id"`
-	Email string `json:"email,omitempty"`
+	ID       int64  `json:"id"`
+	Email    string `json:"email,omitempty"`
+	Name     string `json:"name,omitempty"`
+	Nickname string `json:"nickname,omitempty"`
+	Avatar   string `json:"avatar,omitempty"`
 }
 
 type Session struct {
@@ -47,8 +52,9 @@ func Credentials(ctx context.Context, db *sql.DB, email string) (User, []byte, [
 	user := User{Email: email}
 	var salt, hash []byte
 	err := db.QueryRowContext(ctx, `
-		SELECT id, password_salt, password_hash FROM users WHERE email = ?
-	`, email).Scan(&user.ID, &salt, &hash)
+		SELECT id, COALESCE(name, ''), COALESCE(nickname, ''), COALESCE(avatar, ''), password_salt, password_hash
+		FROM users WHERE email = ?
+	`, email).Scan(&user.ID, &user.Name, &user.Nickname, &user.Avatar, &salt, &hash)
 	return user, salt, hash, err
 }
 
@@ -83,9 +89,10 @@ func saveSession(ctx context.Context, tx *sql.Tx, userID int64, session Session,
 func SessionUser(ctx context.Context, db *sql.DB, tokenHash []byte) (User, error) {
 	var user User
 	err := db.QueryRowContext(ctx, `
-		SELECT u.id, COALESCE(u.email, '') FROM sessions s JOIN users u ON u.id = s.user_id
+		SELECT u.id, COALESCE(u.email, ''), COALESCE(u.name, ''), COALESCE(u.nickname, ''), COALESCE(u.avatar, '')
+		FROM sessions s JOIN users u ON u.id = s.user_id
 		WHERE s.token_hash = ? AND s.expires_at > ?
-	`, tokenHash, time.Now().Unix()).Scan(&user.ID, &user.Email)
+	`, tokenHash, time.Now().Unix()).Scan(&user.ID, &user.Email, &user.Name, &user.Nickname, &user.Avatar)
 	return user, err
 }
 
