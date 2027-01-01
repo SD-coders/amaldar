@@ -104,10 +104,6 @@ export function slowestPair(stats: PairStat[]): PairStat | undefined {
   return stats.reduce<PairStat | undefined>((slowest, stat) => (!slowest || stat.avgMs > slowest.avgMs ? stat : slowest), undefined)
 }
 
-export function countSlow(stats: PairStat[]): number {
-  return stats.filter((stat) => stat.avgMs > SLOW_MS).length
-}
-
 export type PairStatus = 'slow' | 'normal' | 'fast' | 'none'
 
 export const statusLabels: Record<PairStatus, string> = {

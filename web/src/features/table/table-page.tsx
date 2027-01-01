@@ -9,7 +9,7 @@ import type { CellPosition } from './heat-grid'
 import { HeatLegend } from './heat-legend'
 import { PairPanel } from './pair-panel'
 import { pairStatsFromApi } from './table-data'
-import { averageNorm, countSlow, getStat, indexStats, slowestPair } from './table-utils'
+import { averageNorm, getStat, indexStats, slowestPair } from './table-utils'
 import type { TableMode } from './table-utils'
 
 const modeOptions: { value: TableMode; label: string }[] = [
@@ -28,7 +28,6 @@ export function TablePage() {
   )
   const index = useMemo(() => indexStats(pairStats), [pairStats])
   const normMs = useMemo(() => averageNorm(pairStats), [pairStats])
-  const slowCount = useMemo(() => countSlow(pairStats), [pairStats])
   const slowest = useMemo(() => slowestPair(pairStats), [pairStats])
 
   const [mode, setMode] = useState<TableMode>('time')
@@ -93,7 +92,6 @@ export function TablePage() {
                 cell={active}
                 stat={getStat(index, active.a, active.b)}
                 normMs={normMs}
-                slowCount={slowCount}
               />
             </div>
           </>

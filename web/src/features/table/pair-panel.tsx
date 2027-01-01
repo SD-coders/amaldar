@@ -1,5 +1,6 @@
 import { ButtonLink } from '../../components/ui/button'
 import { cn } from '../../lib/cn'
+import { pairHref } from '../practice/pair-series'
 import type { PairStat } from './table-data'
 import { accuracyPercent, formatSeconds, pairStatus, statusLabels } from './table-utils'
 import type { CellPosition } from './heat-grid'
@@ -9,10 +10,9 @@ type PairPanelProps = {
   stat: PairStat | undefined
   // Норма: среднее время по всем парам с попытками, мс.
   normMs: number | null
-  slowCount: number
 }
 
-export function PairPanel({ cell, stat, normMs, slowCount }: PairPanelProps) {
+export function PairPanel({ cell, stat, normMs }: PairPanelProps) {
   const { a, b } = cell
   const status = pairStatus(stat)
   const slow = status === 'slow'
@@ -59,8 +59,8 @@ export function PairPanel({ cell, stat, normMs, slowCount }: PairPanelProps) {
         </div>
       </div>
 
-      <ButtonLink variant="secondary" href="/practice?ops=multiply">
-        {slowCount > 0 ? `Отработать слабые пары · ${slowCount}` : 'Тренировать умножение'}
+      <ButtonLink variant="secondary" href={pairHref(cell)}>
+        Тренировать {a} × {b}
       </ButtonLink>
     </section>
   )
