@@ -7,6 +7,7 @@ import { HomePage } from './features/home/home-page'
 import { LandingPage } from './features/landing/landing-page'
 import { NotFoundPage } from './features/not-found/not-found-page'
 import { TrainingPage } from './features/practice/training-page'
+import { EditProfilePage } from './features/profile/edit-profile-page'
 import { ProfilePage } from './features/profile/profile-page'
 import { TablePage } from './features/table/table-page'
 
@@ -48,6 +49,12 @@ const Profile = () => (
   </RequireUser>
 )
 
+const EditProfile = () => (
+  <RequireUser>
+    <EditProfilePage />
+  </RequireUser>
+)
+
 export function App() {
   return (
     <LocationProvider>
@@ -59,6 +66,7 @@ export function App() {
         <Route path="/history" component={History} />
         <Route path="/table" component={Table} />
         <Route path="/profile" component={Profile} />
+        <Route path="/profile/edit" component={EditProfile} />
         {/* Тренировка открыта и гостям, и вошедшим */}
         <Route path="/practice" component={TrainingPage} />
         <Route default component={NotFoundPage} />

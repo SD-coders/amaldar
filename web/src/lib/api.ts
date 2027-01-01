@@ -5,6 +5,10 @@ export type ApiErrorCode =
   | 'email_taken'
   | 'invalid_credentials'
   | 'authentication_required'
+  | 'invalid_name'
+  | 'invalid_nickname'
+  | 'invalid_avatar'
+  | 'nickname_taken'
   | 'internal_error'
   // Коды клиента: запрос не дошёл до сервера или ответ нельзя разобрать.
   | 'network_error'
@@ -71,4 +75,5 @@ async function readErrorCode(response: Response): Promise<string> {
 export const api = {
   get: <T>(path: string, signal?: AbortSignal) => request<T>('GET', path, undefined, signal),
   post: <T>(path: string, body?: unknown) => request<T>('POST', path, body),
+  patch: <T>(path: string, body?: unknown) => request<T>('PATCH', path, body),
 }

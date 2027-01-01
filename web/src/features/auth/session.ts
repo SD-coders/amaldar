@@ -5,6 +5,10 @@ export type User = {
   id: number
   // У старых аккаунтов, созданных по имени пользователя, адреса нет.
   email?: string
+  // Поля профиля приходят, только если пользователь их заполнил.
+  name?: string
+  nickname?: string
+  avatar?: string
 }
 
 export type Session =

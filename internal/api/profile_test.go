@@ -4,7 +4,10 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"path/filepath"
+	"regexp"
+	"slices"
 	"strings"
 	"testing"
 
@@ -84,5 +87,21 @@ func TestUpdateProfile(t *testing.T) {
 		if user.Name != "Шам" || user.Nickname != "Sham_1" || user.Avatar != "" || user.Email != "first@example.com" {
 			t.Fatalf("user = %+v", user)
 		}
+	}
+}
+
+// Набор эмодзи повторяется на клиенте. Если списки разойдутся, сервер
+// отклонит аватар, который предложила страница.
+func TestAvatarsMatchFrontend(t *testing.T) {
+	source, err := os.ReadFile("../../web/src/features/profile/avatars.ts")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var frontend []string
+	for _, match := range regexp.MustCompile(`emoji: '([^']+)'`).FindAllStringSubmatch(string(source), -1) {
+		frontend = append(frontend, match[1])
+	}
+	if !slices.Equal(frontend, avatars) {
+		t.Fatalf("frontend avatars = %q, want %q", frontend, avatars)
 	}
 }
