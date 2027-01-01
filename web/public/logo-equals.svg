@@ -1,0 +1,4 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+  <!-- Две параллельные линии знака равенства поднимаются на ступень в 4 px с центральной симметрией вокруг (12, 12) -->
+  <path d="M4 10H10V6H20M4 18H14V14H20" />
+</svg>

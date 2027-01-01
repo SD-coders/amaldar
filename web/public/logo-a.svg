@@ -1,0 +1,4 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor">
+  <!-- Монограмма «a» на сетке с шагом 3 px: координаты кратны 3 для чёткости в 24 px и 16 px -->
+  <path d="M6 3H15V6H6ZM15 6H18V18H15V12H6V9H15ZM3 12H6V18H3ZM6 18H15V21H6ZM18 18H21V21H18Z" />
+</svg>
